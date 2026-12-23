@@ -131,46 +131,51 @@ async function applyCanvasMaterial(layer: Buffer, strength: number): Promise<Buf
 }
 
 
-async function applyCanvasDepth(
+
+async function applyCanvasFrame(
   image: Buffer,
   area: MockupTemplate["area"],
+  perspective: PerspectiveQuad | undefined,
   depth: number,
   shadow: number,
 ): Promise<Buffer> {
-  const { data, info } = await sharp(image).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  const output = Buffer.from(data);
+  const metadata = await sharp(image).metadata();
+  const width = metadata.width ?? 0;
+  const height = metadata.height ?? 0;
   const d = Math.max(1, Math.min(80, Math.round(depth)));
   const s = Math.max(0, Math.min(1, shadow));
-  for (let y = 0; y < info.height; y += 1) {
-    for (let x = 0; x < info.width; x += 1) {
-      const insideX = x >= area.left && x < area.left + area.width;
-      const insideY = y >= area.top && y < area.top + area.height;
-      const inside = insideX && insideY;
-      let factor = 1;
-      if (inside) {
-        const edge = Math.min(x - area.left, area.left + area.width - 1 - x, y - area.top, area.top + area.height - 1 - y);
-        if (edge < d) {
-          const side = 0.72 + 0.28 * (edge / d);
-          factor *= side;
-        }
-      } else if (s > 0) {
-        const dx = x < area.left ? area.left - x : x >= area.left + area.width ? x - (area.left + area.width - 1) : 0;
-        const dy = y < area.top ? area.top - y : y >= area.top + area.height ? y - (area.top + area.height - 1) : 0;
-        const distance = Math.sqrt(dx * dx + dy * dy);
-        if (distance <= d * 2.5) {
-          const falloff = Math.exp(-(distance * distance) / (2 * Math.pow(d * 0.9, 2)));
-          factor *= 1 - s * 0.42 * falloff;
-        }
-      }
-      if (factor < 0.999) {
-        const offset = (y * info.width + x) * 4;
-        for (let channel = 0; channel < 3; channel += 1) {
-          output[offset + channel] = Math.round(output[offset + channel] * factor);
-        }
-      }
-    }
-  }
-  return sharp(output, { raw: { width: info.width, height: info.height, channels: 4 } }).png().toBuffer();
+  const q = perspective ?? {
+    topLeft: { x: 0, y: 0 }, topRight: { x: 1, y: 0 },
+    bottomRight: { x: 1, y: 1 }, bottomLeft: { x: 0, y: 1 },
+  };
+  const points = [
+    { x: area.left + q.topLeft.x * area.width, y: area.top + q.topLeft.y * area.height },
+    { x: area.left + q.topRight.x * area.width, y: area.top + q.topRight.y * area.height },
+    { x: area.left + q.bottomRight.x * area.width, y: area.top + q.bottomRight.y * area.height },
+    { x: area.left + q.bottomLeft.x * area.width, y: area.top + q.bottomLeft.y * area.height },
+  ];
+  const [tl, tr, br, bl] = points;
+  const dx = d * 0.72;
+  const dy = d * 0.88;
+  const shifted = points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+  const [stl, str, sbr, sbl] = shifted;
+  const poly = (items: {x:number;y:number}[]) => items.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" ");
+  const svg = Buffer.from(`<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <filter id="wallShadow" x="-30%" y="-30%" width="170%" height="170%"><feGaussianBlur stdDeviation="${Math.max(1,d*0.55)}"/></filter>
+      <linearGradient id="sideRight" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b8175"/><stop offset="1" stop-color="#292725"/></linearGradient>
+      <linearGradient id="sideBottom" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6f665d"/><stop offset="1" stop-color="#211f1d"/></linearGradient>
+      <linearGradient id="sideLeft" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#292725"/><stop offset="1" stop-color="#776d63"/></linearGradient>
+      <linearGradient id="sideTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a59a8d"/><stop offset="1" stop-color="#514a43"/></linearGradient>
+    </defs>
+    <polygon points="${poly([tl,tr,br,bl].map(p=>({x:p.x+dx*0.45,y:p.y+dy*0.45})))}" fill="#000" opacity="${(s*0.55).toFixed(2)}" filter="url(#wallShadow)"/>
+    <polygon points="${poly([tr,br,sbr,str])}" fill="url(#sideRight)"/>
+    <polygon points="${poly([bl,br,sbr,sbl])}" fill="url(#sideBottom)"/>
+    <polygon points="${poly([tl,bl,sbl,stl])}" fill="url(#sideLeft)" opacity="0.88"/>
+    <polygon points="${poly([tl,tr,str,stl])}" fill="url(#sideTop)" opacity="0.9"/>
+    <polygon points="${poly(points)}" fill="none" stroke="#171615" stroke-opacity="0.48" stroke-width="1.2"/>
+  </svg>`);
+  return sharp(image).composite([{ input: svg, blend: "over" }]).png().toBuffer();
 }
 
 async function applyLighting(
@@ -284,7 +289,17 @@ export async function renderMockup(
     printLayer = await applyCanvasMaterial(printLayer, template.materialStrength ?? 0.22);
   }
 
-  let output = sharp(normalizedBase).composite([
+  let canvasBase = normalizedBase;
+  if (template.materialProfile === "canvas") {
+    canvasBase = await applyCanvasFrame(
+      normalizedBase,
+      template.area,
+      template.perspective,
+      template.canvasDepth ?? 18,
+      template.canvasShadow ?? 0.24,
+    );
+  }
+  let output = sharp(canvasBase).composite([
     { input: printLayer, left, top, blend: "over" },
   ]);
 
@@ -307,16 +322,6 @@ export async function renderMockup(
       );
       output = sharp(composed);
     }
-  }
-
-  if (template.materialProfile === "canvas") {
-    const finished = await applyCanvasDepth(
-      await output.png().toBuffer(),
-      template.area,
-      template.canvasDepth ?? 18,
-      template.canvasShadow ?? 0.24,
-    );
-    output = sharp(finished);
   }
 
   const format = options.format ?? "png";
