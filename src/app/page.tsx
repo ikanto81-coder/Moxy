@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 type ImageKey = "base" | "artwork" | "mask" | "displacement" | "lighting";
-type AreaKey = "left" | "top" | "width" | "height";
+type AreaKey = "left" | "top" | "width" | "height";\ntype ProductKind = "apparel" | "drinkware" | "bags" | "wall-art";\n\nconst productKinds: { value: ProductKind; label: string; guidance: string }[] = [\n  { value: "apparel", label: "T-shirt / Apparel", guidance: "Use a fabric photo and a mask covering the printable garment area. Displacement and lighting maps help preserve folds." },\n  { value: "drinkware", label: "Mug / Drinkware", guidance: "For a mug wrap, define the visible print region carefully. A cylindrical displacement map helps artwork follow the curved surface." },\n  { value: "bags", label: "Tote bag", guidance: "Use a canvas or fabric photo with a mask over the printable panel. Add fabric folds through displacement and lighting maps." },\n  { value: "wall-art", label: "Canvas wall art", guidance: "Use a straight-on or perspective product photo of the stretched canvas. The mask should include the front face; use a perspective map for angled views and lighting for realistic canvas texture and shadows." },\n];
 
 const imageFields: { key: ImageKey; title: string; required: boolean; hint: string }[] = [
   { key: "base", title: "Product photo", required: true, hint: "The full product photograph." },
@@ -14,7 +14,7 @@ const imageFields: { key: ImageKey; title: string; required: boolean; hint: stri
 ];
 
 export default function Home() {
-  const [files, setFiles] = useState<Partial<Record<ImageKey, File>>>({});
+  const [files, setFiles] = useState<Partial<Record<ImageKey, File>>>({});\n  const [productKind, setProductKind] = useState<ProductKind>("apparel");
   const [area, setArea] = useState<Record<AreaKey, string>>({
     left: "0", top: "0", width: "600", height: "600",
   });
@@ -73,7 +73,7 @@ export default function Home() {
       const file = files[key];
       if (file) body.append(key, file);
     }
-    body.append("area", JSON.stringify(numericArea));
+    body.append("area", JSON.stringify(numericArea));\n    body.append("productKind", productKind);
     body.append("format", format);
     body.append("quality", quality);
     body.append("lightingOpacity", lightingOpacity);
@@ -91,7 +91,7 @@ export default function Home() {
         if (current) URL.revokeObjectURL(current);
         return nextUrl;
       });
-      setResultName(`moxy-mockup.${format === "jpeg" ? "jpg" : format}`);
+      setResultName(`moxy-${productKind}-mockup.${format === "jpeg" ? "jpg" : format}`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Something went wrong while rendering.");
     } finally {
@@ -119,7 +119,7 @@ export default function Home() {
             <span className="step-count">3 REQUIRED</span>
           </div>
 
-          <div className="upload-list">
+          <div className="product-kind-field">\n            <label className="number-field">\n              <span>Product category</span>\n              <select value={productKind} onChange={(event) => setProductKind(event.target.value as ProductKind)}>\n                {productKinds.map((kind) => <option key={kind.value} value={kind.value}>{kind.label}</option>)}\n              </select>\n            </label>\n            <p className="helper">{productKinds.find((kind) => kind.value === productKind)?.guidance}</p>\n          </div>\n\n          <div className="upload-list">
             {imageFields.map((field, index) => (
               <label className="upload-field" key={field.key}>
                 <span className="upload-index">0{index + 1}</span>
