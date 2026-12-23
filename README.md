@@ -4,7 +4,7 @@ Moxy is an independent, web-first product mockup studio and deterministic render
 
 ## Product direction
 
-Create realistic product mockups from source artwork and reusable product templates. The first release focuses on apparel, mugs and tote bags using a template-driven rendering pipeline.
+Create realistic product mockups from source artwork and reusable product templates. The initial catalog covers apparel, drinkware, wall art and accessories. Catalog entries are not advertised as render-ready until their binary assets, print masks and calibration are present.
 
 ## Current engine capabilities
 
@@ -17,7 +17,7 @@ Create realistic product mockups from source artwork and reusable product templa
 
 ## Web application
 
-The repository includes a Next.js/React studio shell and a health endpoint. The interactive upload, template editor and rendering workflow are planned next; the current home screen is an early scaffold.
+The repository includes a working Next.js/React studio: upload a base photo, artwork and print mask; configure print placement, perspective, surface/material options and export; render and download the result. The template catalog is metadata-only until each source asset is imported, normalized and validated.
 
 ## Stack
 
