@@ -100,6 +100,11 @@ export async function POST(request: NextRequest) {
     const materialStrength = readNumber(form, "materialStrength", 0.22);
     if (materialStrength !== undefined && (materialStrength < 0 || materialStrength > 1)) throw new Error("materialStrength must be between 0 and 1.");
 
+    const canvasDepth = readNumber(form, "canvasDepth", 18);
+    if (canvasDepth !== undefined && (canvasDepth < 1 || canvasDepth > 80)) throw new Error("canvasDepth must be between 1 and 80.");
+    const canvasShadow = readNumber(form, "canvasShadow", 0.24);
+    if (canvasShadow !== undefined && (canvasShadow < 0 || canvasShadow > 1)) throw new Error("canvasShadow must be between 0 and 1.");
+
     const lightingOpacity = readNumber(form, "lightingOpacity", 0.35);
     if (lightingOpacity !== undefined && (lightingOpacity < 0 || lightingOpacity > 1)) {
       throw new Error("lightingOpacity must be between 0 and 1.");
@@ -118,6 +123,8 @@ export async function POST(request: NextRequest) {
         lightingOpacity,
         materialProfile: materialProfile as MockupMaterialProfile,
         materialStrength,
+        canvasDepth,
+        canvasShadow,
       },
       artwork!,
       { format: format as "png" | "jpeg" | "webp", quality },
