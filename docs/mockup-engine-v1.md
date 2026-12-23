@@ -11,7 +11,8 @@ The engine is a deterministic, server-side image compositor built on Sharp.
 - Supports an optional RGB displacement map (red = horizontal, green = vertical).
 - Optionally applies a lighting/shadow map inside the same print mask.
 - Supports a deterministic canvas material profile that adds a subtle woven microtexture to masked artwork.
-- Adds a configurable gallery-wrap perimeter treatment and soft cast shadow around the canvas print rectangle.
+- Builds four perspective-aligned canvas side polygons with shaded gradients to create a 2.5D gallery-wrap/frame illusion.
+- Adds a configurable offset wall-cast shadow behind the canvas silhouette.
 - Exposes normalized four-corner perspective controls in the studio UI.
 - Exports PNG, JPEG, or WebP.
 
@@ -28,7 +29,7 @@ White mask pixels retain artwork; black pixels remove it. Grayscale coverage is 
 ## Rendering pipeline
 
 1. Normalize product and artwork orientation.
-2. If canvas is selected, apply the masked weave texture and canvas depth/shadow finish.
+2. If canvas is selected, composite the extruded side faces and cast shadow behind the front face, then apply the masked weave texture.
 3. Validate the print-area rectangle against the base image.
 4. Apply perspective mapping and optional displacement to artwork.
 5. Apply the print mask.
@@ -38,7 +39,7 @@ White mask pixels retain artwork; black pixels remove it. Grayscale coverage is 
 
 ## Explicit limitations
 
-This is a 2D image-based surface warp. It does not provide full 3D geometry, automatic wrinkle detection, physically based fabric simulation, automatic print-area segmentation, or AI scene generation. The canvas profile applies fine 2D weave to the masked artwork, darkens a configurable perimeter band to suggest gallery-wrap depth, and adds a soft image-space cast shadow around the print rectangle. These are 2D image treatments, not physically accurate 3D geometry: side-face artwork wrapping, real frame geometry, scene-aware wall lighting, and automatic depth estimation are not provided. A straight-on canvas photo and a mask that isolates the front face remain necessary. Cylindrical products such as mugs require a carefully authored perspective/displacement map; the engine does not infer the product's 3D shape automatically.
+This is a 2D image-based surface warp. It does not provide full 3D geometry, automatic wrinkle detection, physically based fabric simulation, automatic print-area segmentation, or AI scene generation. The canvas profile applies fine 2D weave to masked artwork and generates four perspective-aligned, shaded side polygons plus an offset blurred wall shadow. This is a 2.5D image-space construction rather than a physically simulated 3D mesh: it does not infer depth from a scene, reconstruct hidden side surfaces from a photo, or automatically wrap artwork across the physical side faces. The front-face mask must isolate the canvas front, and the base photo should leave enough surrounding background for the generated sides and shadow. Cylindrical products such as mugs require a carefully authored perspective/displacement map; the engine does not infer the product's 3D shape automatically.
 
 ## Initial validation fixtures
 
