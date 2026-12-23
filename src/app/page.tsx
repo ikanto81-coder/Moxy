@@ -30,6 +30,9 @@ export default function Home() {
   const [format, setFormat] = useState("png");
   const [quality, setQuality] = useState("92");
   const [lightingOpacity, setLightingOpacity] = useState("0.35");
+  const [canvasDepth, setCanvasDepth] = useState("18");
+  const [canvasShadow, setCanvasShadow] = useState("0.24");
+  const [perspectiveJson, setPerspectiveJson] = useState("");
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -89,6 +92,14 @@ export default function Home() {
     body.append("format", format);
     body.append("quality", quality);
     body.append("lightingOpacity", lightingOpacity);
+    if (perspectiveJson.trim()) {
+      try { JSON.parse(perspectiveJson); body.append("perspective", perspectiveJson); }
+      catch { setError("Perspective must be valid JSON with normalized TL, TR, BR and BL corners."); return; }
+    }
+    if (productKind === "wall-art") {
+      body.append("canvasDepth", canvasDepth);
+      body.append("canvasShadow", canvasShadow);
+    }
 
     setBusy(true);
     try {
@@ -173,6 +184,24 @@ export default function Home() {
             ))}
           </div>
 
+
+          <div className="section-divider" />
+          <div className="eyebrow">SURFACE GEOMETRY</div>
+          <label className="number-field">
+            <span>Perspective quadrilateral · optional normalized JSON</span>
+            <textarea rows={4} value={perspectiveJson} onChange={(event) => setPerspectiveJson(event.target.value)} placeholder='{"topLeft":{"x":0.08,"y":0.04},"topRight":{"x":0.92,"y":0.04},"bottomRight":{"x":0.98,"y":0.96},"bottomLeft":{"x":0.02,"y":0.96}}' />
+          </label>
+          {productKind === "wall-art" && (
+            <>
+              <div className="section-divider" />
+              <div className="eyebrow">CANVAS FINISH</div>
+              <div className="export-grid">
+                <label className="number-field"><span>Gallery edge depth · 1–80 px</span><input type="number" min="1" max="80" value={canvasDepth} onChange={(event) => setCanvasDepth(event.target.value)} /></label>
+                <label className="number-field"><span>Wall shadow · 0–1</span><input type="number" min="0" max="1" step="0.05" value={canvasShadow} onChange={(event) => setCanvasShadow(event.target.value)} /></label>
+              </div>
+              <p className="helper">Adds woven print texture, a shaded gallery-wrap perimeter and a soft cast shadow. Use a mask that isolates the front face.</p>
+            </>
+          )}
           <div className="section-divider" />
           <div className="eyebrow">03 / EXPORT</div>
           <div className="export-grid">
