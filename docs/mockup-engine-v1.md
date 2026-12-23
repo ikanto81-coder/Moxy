@@ -9,7 +9,8 @@ The engine is a deterministic, server-side image compositor built on Sharp.
 - Uses a grayscale/alpha mask to preserve the print boundary.
 - Supports an optional four-corner perspective quadrilateral.
 - Supports an optional RGB displacement map (red = horizontal, green = vertical).
-- Optionally applies a lighting/shadow map inside the same print mask.\n- Supports a deterministic canvas material profile that adds a subtle woven microtexture to masked artwork.
+- Optionally applies a lighting/shadow map inside the same print mask.
+- Supports a deterministic canvas material profile that adds a subtle woven microtexture to masked artwork.
 - Exports PNG, JPEG, or WebP.
 
 ## Template contract
