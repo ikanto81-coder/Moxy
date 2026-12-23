@@ -214,4 +214,23 @@ test("invalid concave perspective quadrilateral is rejected", async () => {
     /convex quadrilateral/,
   );
 });
-\n\ntest("canvas material profile adds subtle deterministic weave without changing transparent mask pixels", async () => {\n  const base = await solidImage(40, 40, "#777777");\n  const artwork = await solidImage(20, 20, "#c8a080");\n  const maskPixels = Buffer.alloc(20 * 20, 255);\n  maskPixels[0] = 0;\n  const mask = await sharp(maskPixels, { raw: { width: 20, height: 20, channels: 1 } }).png().toBuffer();\n  const template = { base, mask, area: { left: 10, top: 10, width: 20, height: 20 }, materialProfile: "canvas" as const, materialStrength: 0.8 };\n  const first = await renderMockup(template, artwork);\n  const second = await renderMockup(template, artwork);\n  const a = await rawRgba(first);\n  const b = await rawRgba(second);\n  assert.deepEqual(a.data, b.data);\n  const p1 = (11 * a.info.width + 11) * 4;\n  const p2 = (11 * a.info.width + 12) * 4;\n  assert.notEqual(a.data[p1], a.data[p2]);\n  const outside = (10 * a.info.width + 10) * 4;\n  assert.deepEqual([...a.data.subarray(outside, outside + 3)], [119, 119, 119]);\n});\n
+
+
+test("canvas material profile adds subtle deterministic weave without changing transparent mask pixels", async () => {
+  const base = await solidImage(40, 40, "#777777");
+  const artwork = await solidImage(20, 20, "#c8a080");
+  const maskPixels = Buffer.alloc(20 * 20, 255);
+  maskPixels[0] = 0;
+  const mask = await sharp(maskPixels, { raw: { width: 20, height: 20, channels: 1 } }).png().toBuffer();
+  const template = { base, mask, area: { left: 10, top: 10, width: 20, height: 20 }, materialProfile: "canvas" as const, materialStrength: 0.8 };
+  const first = await renderMockup(template, artwork);
+  const second = await renderMockup(template, artwork);
+  const a = await rawRgba(first);
+  const b = await rawRgba(second);
+  assert.deepEqual(a.data, b.data);
+  const p1 = (11 * a.info.width + 11) * 4;
+  const p2 = (11 * a.info.width + 12) * 4;
+  assert.notEqual(a.data[p1], a.data[p2]);
+  const outside = (10 * a.info.width + 10) * 4;
+  assert.deepEqual([...a.data.subarray(outside, outside + 3)], [119, 119, 119]);
+});
