@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import sharp from "sharp";
 import { renderMockup, type MockupBlend, type MockupMaterialProfile } from "@/lib/mockup-engine";
 import type { PerspectiveQuad } from "@/lib/surface-warp";
 
@@ -7,6 +8,9 @@ export const dynamic = "force-dynamic";
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_REQUEST_BYTES = 65 * 1024 * 1024;
+const MAX_IMAGE_PIXELS = 40_000_000;
+const MAX_IMAGE_SIDE = 12_000;
+const ALLOWED_IMAGE_FORMATS = new Set(["png", "jpeg", "webp"]);
 const FORM_FILES = ["base", "artwork", "mask", "displacement", "lighting"] as const;
 
 function jsonError(message: string, status: number) {
@@ -45,10 +49,25 @@ async function readImage(form: FormData, key: (typeof FORM_FILES)[number], requi
   if (value.size > MAX_FILE_BYTES) {
     throw new Error(`${key} exceeds the 20 MB per-image limit.`);
   }
-  if (value.type && !value.type.startsWith("image/")) {
-    throw new Error(`${key} must use an image format.`);
+  if (value.type && !["image/png", "image/jpeg", "image/webp"].includes(value.type)) {
+    throw new Error(\`${key} must be PNG, JPEG or WebP.\`);
   }
-  return Buffer.from(await value.arrayBuffer());
+  const buffer = Buffer.from(await value.arrayBuffer());
+  let metadata;
+  try {
+    metadata = await sharp(buffer, { failOn: "error", limitInputPixels: MAX_IMAGE_PIXELS }).metadata();
+  } catch {
+    throw new Error(\`${key} is not a valid supported image.\`);
+  }
+  if (!metadata.format || !ALLOWED_IMAGE_FORMATS.has(metadata.format)) {
+    throw new Error(\`${key} must be PNG, JPEG or WebP.\`);
+  }
+  if (!metadata.width || !metadata.height ||
+      metadata.width > MAX_IMAGE_SIDE || metadata.height > MAX_IMAGE_SIDE ||
+      metadata.width * metadata.height > MAX_IMAGE_PIXELS) {
+    throw new Error(\`${key} exceeds the image dimension limit (12,000 px per side / 40 megapixels).\`);
+  }
+  return buffer;
 }
 
 export async function POST(request: NextRequest) {
@@ -59,6 +78,11 @@ export async function POST(request: NextRequest) {
 
   try {
     const form = await request.formData();
+    const uploadedFiles = FORM_FILES.map((key) => form.get(key)).filter((value): value is File => value instanceof File);
+    const totalUploadBytes = uploadedFiles.reduce((total, file) => total + file.size, 0);
+    if (totalUploadBytes > MAX_REQUEST_BYTES) {
+      return jsonError("Request exceeds the 65 MB total upload limit.", 413);
+    }
     const [base, artwork, mask, displacementMap, lighting] = await Promise.all([
       readImage(form, "base", true),
       readImage(form, "artwork", true),
@@ -143,7 +167,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Mockup rendering failed.";
-    const status = message.includes("exceeds the 20 MB") ? 413 : 400;
+    const status = /exceeds the (20 MB|65 MB)|exceeds the image dimension limit/.test(message) ? 413 : 400;
     return jsonError(message, status);
   }
 }
