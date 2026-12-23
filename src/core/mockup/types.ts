@@ -11,7 +11,7 @@ export interface Rect {
 export interface MockupTemplate {
   id: string;
   name: string;
-  category: "apparel" | "drinkware" | "bags" | "other";
+  category: "apparel" | "drinkware" | "bags" | "wall-art" | "other";
   baseImage: Buffer;
   printMask: Buffer;
   displacementMap?: Buffer;
