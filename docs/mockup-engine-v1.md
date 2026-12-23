@@ -11,6 +11,8 @@ The engine is a deterministic, server-side image compositor built on Sharp.
 - Supports an optional RGB displacement map (red = horizontal, green = vertical).
 - Optionally applies a lighting/shadow map inside the same print mask.
 - Supports a deterministic canvas material profile that adds a subtle woven microtexture to masked artwork.
+- Adds a configurable gallery-wrap perimeter treatment and soft cast shadow around the canvas print rectangle.
+- Exposes normalized four-corner perspective controls in the studio UI.
 - Exports PNG, JPEG, or WebP.
 
 ## Template contract
@@ -26,16 +28,17 @@ White mask pixels retain artwork; black pixels remove it. Grayscale coverage is 
 ## Rendering pipeline
 
 1. Normalize product and artwork orientation.
-2. Validate the print-area rectangle against the base image.
-3. Apply perspective mapping and optional displacement to artwork.
-4. Apply the print mask.
-5. Composite the print layer over the product photograph.
-6. Apply optional masked lighting/shadow blending.
+2. If canvas is selected, apply the masked weave texture and canvas depth/shadow finish.
+3. Validate the print-area rectangle against the base image.
+4. Apply perspective mapping and optional displacement to artwork.
+5. Apply the print mask.
+6. Composite the print layer over the product photograph.
+7. Apply optional masked lighting/shadow blending.
 7. Encode PNG, JPEG, or WebP output.
 
 ## Explicit limitations
 
-This is a 2D image-based surface warp. It does not provide full 3D geometry, automatic wrinkle detection, physically based fabric simulation, automatic print-area segmentation, or AI scene generation. The canvas profile simulates fine 2D weave only; it does not create canvas thickness, gallery-wrap edges, frame geometry, or a cast wall shadow. Those require dedicated product templates and surface layers. Cylindrical products such as mugs require a carefully authored perspective/displacement map; the engine does not infer the product's 3D shape automatically.
+This is a 2D image-based surface warp. It does not provide full 3D geometry, automatic wrinkle detection, physically based fabric simulation, automatic print-area segmentation, or AI scene generation. The canvas profile applies fine 2D weave to the masked artwork, darkens a configurable perimeter band to suggest gallery-wrap depth, and adds a soft image-space cast shadow around the print rectangle. These are 2D image treatments, not physically accurate 3D geometry: side-face artwork wrapping, real frame geometry, scene-aware wall lighting, and automatic depth estimation are not provided. A straight-on canvas photo and a mask that isolates the front face remain necessary. Cylindrical products such as mugs require a carefully authored perspective/displacement map; the engine does not infer the product's 3D shape automatically.
 
 ## Initial validation fixtures
 
@@ -48,4 +51,4 @@ Fixtures must be synthetic or properly licensed. Do not use unlicensed product p
 
 ## Automated checks
 
-Run `npm run test:moxy` for the isolated engine fixture suite. It covers identity and perspective mapping, transparent regions, neutral and active displacement, grayscale and alpha masks, lighting opacity, invalid geometry, and PNG/JPEG/WebP output. The dedicated GitHub Actions workflow also runs a scoped TypeScript check for the Moxy engine and tests.
+Run `npm run test:moxy` for the isolated engine fixture suite. It covers identity and perspective mapping, transparent regions, neutral and active displacement, grayscale and alpha masks, lighting opacity, invalid geometry, canvas weave determinism and mask preservation, canvas depth/shadow output, and PNG/JPEG/WebP output. The dedicated GitHub Actions workflow also runs a scoped TypeScript check for the Moxy engine and tests.
