@@ -9,7 +9,7 @@ The engine is a deterministic, server-side image compositor built on Sharp.
 - Uses a grayscale/alpha mask to preserve the print boundary.
 - Supports an optional four-corner perspective quadrilateral.
 - Supports an optional RGB displacement map (red = horizontal, green = vertical).
-- Optionally applies a lighting/shadow map inside the same print mask.
+- Optionally applies a lighting/shadow map inside the same print mask.\n- Supports a deterministic canvas material profile that adds a subtle woven microtexture to masked artwork.
 - Exports PNG, JPEG, or WebP.
 
 ## Template contract
@@ -34,7 +34,7 @@ White mask pixels retain artwork; black pixels remove it. Grayscale coverage is 
 
 ## Explicit limitations
 
-This is a 2D image-based surface warp. It does not provide full 3D geometry, automatic wrinkle detection, physically based fabric simulation, automatic print-area segmentation, or AI scene generation. Cylindrical products such as mugs require a carefully authored perspective/displacement map; the engine does not infer the product's 3D shape automatically.
+This is a 2D image-based surface warp. It does not provide full 3D geometry, automatic wrinkle detection, physically based fabric simulation, automatic print-area segmentation, or AI scene generation. The canvas profile simulates fine 2D weave only; it does not create canvas thickness, gallery-wrap edges, frame geometry, or a cast wall shadow. Those require dedicated product templates and surface layers. Cylindrical products such as mugs require a carefully authored perspective/displacement map; the engine does not infer the product's 3D shape automatically.
 
 ## Initial validation fixtures
 
