@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { renderMockup, type MockupBlend } from "@/lib/mockup-engine";
+import { renderMockup, type MockupBlend, type MockupMaterialProfile } from "@/lib/mockup-engine";
 import type { PerspectiveQuad } from "@/lib/surface-warp";
 
 export const runtime = "nodejs";
@@ -116,6 +116,8 @@ export async function POST(request: NextRequest) {
         lighting,
         lightingBlend: lightingBlend as MockupBlend,
         lightingOpacity,
+        materialProfile: materialProfile as MockupMaterialProfile,
+        materialStrength,
       },
       artwork!,
       { format: format as "png" | "jpeg" | "webp", quality },
