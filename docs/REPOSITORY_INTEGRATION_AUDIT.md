@@ -11,7 +11,7 @@ Keep Moxy’s existing Next.js + TypeScript + Sharp renderer and perspective-war
 ### 1. osmaar/openmerch-engine — primary source
 - Repository license: MIT.
 - README reports 13 base products, 21 overlays across 7 product types, product variants, calibrated print zones, a Konva zone editor and a Sharp renderer.
-- Inspected asset families: classic T-shirt, oversize T-shirt, box tee, hoodie, dad hat, trucker hat; mug views and 11/15/20 oz overlays; poster and wall-art size overlays; desk mat, mousepad and front/back throw-pillow variants with overlays; displacement assets for desk mat and pillow.
+- Inspected asset families: classic T-shirt, oversize T-shirt, box tee, hoodie, dad hat, trucker hat; mug views and 11/15/20 oz overlays; 31 iPhone case base variants with only one dedicated overlay (iPhone 17 Pro Max); poster and wall-art size overlays; desk mat, mousepad and front/back throw-pillow variants with overlays; displacement assets for desk mat and pillow.
 - Best source for product catalog concepts, zone definitions, product views and variants.
 - Apparel base images and zone metadata are not automatically Moxy-ready masks. Normalize the mask convention and validate before enabling a product.
 
@@ -44,7 +44,8 @@ Keep Moxy’s existing Next.js + TypeScript + Sharp renderer and perspective-war
 ## Asset readiness
 - base-only: product photo exists; print mask/profile still needs authoring.
 - base-and-zone: source photo and zone/calibration metadata exist; Moxy mask/profile adapter still required.
-- base-mask-variants: source photo, overlay/mask and variants exist; dimension, mask-polarity, alpha and perspective validation still required.
+- base-overlay-variants: source photo, overlay assets and variants exist; an overlay is not automatically a Moxy print mask. Dimension, alpha, print-bound and perspective validation plus mask normalization are still required.
+- base-displacement-overlay-variants: base, overlay variants and a displacement map exist; all assets still require normalization and product-specific validation.
 - requires-original-assets: no suitable reusable source assets identified.
 
 ## License handling
