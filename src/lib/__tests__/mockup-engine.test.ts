@@ -225,14 +225,21 @@ test("canvas material profile adds subtle deterministic weave without changing t
   const template = { base, mask, area: { left: 10, top: 10, width: 20, height: 20 }, materialProfile: "canvas" as const, materialStrength: 0.8 };
   const first = await renderMockup(template, artwork);
   const second = await renderMockup(template, artwork);
+  const control = await renderMockup({ ...template, materialStrength: 0 }, artwork);
   const a = await rawRgba(first);
   const b = await rawRgba(second);
+  const baseline = await rawRgba(control);
   assert.deepEqual(a.data, b.data);
   const p1 = (11 * a.info.width + 11) * 4;
   const p2 = (11 * a.info.width + 12) * 4;
   assert.notEqual(a.data[p1], a.data[p2]);
-  const outside = (20 * a.info.width + 20) * 4;
-  assert.deepEqual([...a.data.subarray(outside, outside + 3)], [119, 119, 119]);
+  // A fully masked pixel may still show the canvas frame beneath it, but
+  // the weave effect must not alter that pixel.
+  const masked = (20 * a.info.width + 20) * 4;
+  assert.deepEqual(
+    [...a.data.subarray(masked, masked + 3)],
+    [...baseline.data.subarray(masked, masked + 3)],
+  );
 });
 
 
