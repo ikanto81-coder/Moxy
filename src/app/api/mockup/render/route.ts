@@ -94,7 +94,7 @@ export async function POST(request: NextRequest) {
     if (displacementScale !== undefined && (displacementScale < 0 || displacementScale > 10000)) {
       throw new Error("displacementScale must be between 0 and 10000.");
     }
-    const lightingOpacity = readNumber(form, "lightingOpacity", 0.35);
+    const materialProfileValue = form.get("materialProfile");\n    const materialProfile = materialProfileValue === null ? "standard" : String(materialProfileValue);\n    if (!["standard", "canvas"].includes(materialProfile)) throw new Error("materialProfile must be standard or canvas.");\n    const materialStrength = readNumber(form, "materialStrength", 0.22);\n    if (materialStrength !== undefined && (materialStrength < 0 || materialStrength > 1)) throw new Error("materialStrength must be between 0 and 1.");\n\n    const lightingOpacity = readNumber(form, "lightingOpacity", 0.35);
     if (lightingOpacity !== undefined && (lightingOpacity < 0 || lightingOpacity > 1)) {
       throw new Error("lightingOpacity must be between 0 and 1.");
     }
