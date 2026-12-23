@@ -50,22 +50,22 @@ async function readImage(form: FormData, key: (typeof FORM_FILES)[number], requi
     throw new Error(`${key} exceeds the 20 MB per-image limit.`);
   }
   if (value.type && !["image/png", "image/jpeg", "image/webp"].includes(value.type)) {
-    throw new Error(\`${key} must be PNG, JPEG or WebP.\`);
+    throw new Error(`${key} must be PNG, JPEG or WebP.`);
   }
   const buffer = Buffer.from(await value.arrayBuffer());
   let metadata;
   try {
     metadata = await sharp(buffer, { failOn: "error", limitInputPixels: MAX_IMAGE_PIXELS }).metadata();
   } catch {
-    throw new Error(\`${key} is not a valid supported image.\`);
+    throw new Error(`${key} is not a valid supported image.`);
   }
   if (!metadata.format || !ALLOWED_IMAGE_FORMATS.has(metadata.format)) {
-    throw new Error(\`${key} must be PNG, JPEG or WebP.\`);
+    throw new Error(`${key} must be PNG, JPEG or WebP.`);
   }
   if (!metadata.width || !metadata.height ||
       metadata.width > MAX_IMAGE_SIDE || metadata.height > MAX_IMAGE_SIDE ||
       metadata.width * metadata.height > MAX_IMAGE_PIXELS) {
-    throw new Error(\`${key} exceeds the image dimension limit (12,000 px per side / 40 megapixels).\`);
+    throw new Error(`${key} exceeds the image dimension limit (12,000 px per side / 40 megapixels).`);
   }
   return buffer;
 }
