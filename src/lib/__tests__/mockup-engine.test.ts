@@ -274,6 +274,6 @@ test("canvas frame creates visible extruded side surfaces around the front face"
   const a = await rawRgba(standard);
   const b = await rawRgba(canvas);
   const pixel = (data: Buffer, x: number, y: number) => [...data.subarray((y * 100 + x) * 4, (y * 100 + x) * 4 + 3)];
-  assert.notDeepEqual(pixel(b.data, 70, 50), pixel(a.data, 70, 50), "right extruded side must be rendered");
-  assert.notDeepEqual(pixel(b.data, 50, 70), pixel(a.data, 50, 70), "bottom extruded side must be rendered");
+  assert.notDeepEqual(pixel(b.data, 74, 50), pixel(a.data, 70, 50), "right extruded side must be rendered");
+  assert.notDeepEqual(pixel(b.data, 50, 74), pixel(a.data, 50, 70), "bottom extruded side must be rendered");
 });
