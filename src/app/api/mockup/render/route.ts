@@ -1,0 +1,134 @@
+import { NextRequest, NextResponse } from "next/server";
+import { renderMockup, type MockupBlend } from "@/lib/mockup-engine";
+import type { PerspectiveQuad } from "@/lib/surface-warp";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const MAX_FILE_BYTES = 20 * 1024 * 1024;
+const MAX_REQUEST_BYTES = 65 * 1024 * 1024;
+const FORM_FILES = ["base", "artwork", "mask", "displacement", "lighting"] as const;
+
+function jsonError(message: string, status: number) {
+  return NextResponse.json({ error: message }, { status });
+}
+
+function parseJsonField<T>(value: FormDataEntryValue | null, label: string): T | undefined {
+  if (value === null || value === "") return undefined;
+  if (typeof value !== "string") throw new Error(`${label} must be text.`);
+  try {
+    return JSON.parse(value) as T;
+  } catch {
+    throw new Error(`${label} must contain valid JSON.`);
+  }
+}
+
+function readNumber(form: FormData, key: string, fallback?: number): number | undefined {
+  const value = form.get(key);
+  if (value === null || value === "") return fallback;
+  if (typeof value !== "string") throw new Error(`${key} must be a number.`);
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) throw new Error(`${key} must be a finite number.`);
+  return parsed;
+}
+
+async function readImage(form: FormData, key: (typeof FORM_FILES)[number], required = false): Promise<Buffer | undefined> {
+  const value = form.get(key);
+  if (value === null) {
+    if (required) throw new Error(`Missing required image: ${key}.`);
+    return undefined;
+  }
+  if (!(value instanceof File) || value.size === 0) {
+    if (required) throw new Error(`${key} must be a non-empty image file.`);
+    throw new Error(`${key} must be an image file.`);
+  }
+  if (value.size > MAX_FILE_BYTES) {
+    throw new Error(`${key} exceeds the 20 MB per-image limit.`);
+  }
+  if (value.type && !value.type.startsWith("image/")) {
+    throw new Error(`${key} must use an image format.`);
+  }
+  return Buffer.from(await value.arrayBuffer());
+}
+
+export async function POST(request: NextRequest) {
+  const contentLength = Number(request.headers.get("content-length") ?? 0);
+  if (contentLength > MAX_REQUEST_BYTES) {
+    return jsonError("Request exceeds the 65 MB total upload limit.", 413);
+  }
+
+  try {
+    const form = await request.formData();
+    const [base, artwork, mask, displacementMap, lighting] = await Promise.all([
+      readImage(form, "base", true),
+      readImage(form, "artwork", true),
+      readImage(form, "mask", true),
+      readImage(form, "displacement"),
+      readImage(form, "lighting"),
+    ]);
+
+    const area = parseJsonField<{ left: number; top: number; width: number; height: number }>(
+      form.get("area"),
+      "area",
+    );
+    if (!area) throw new Error("Missing print area. Supply area as JSON.");
+
+    const perspective = parseJsonField<PerspectiveQuad>(form.get("perspective"), "perspective");
+    const formatValue = form.get("format");
+    const format = formatValue === null ? "png" : String(formatValue);
+    if (!["png", "jpeg", "webp"].includes(format)) {
+      throw new Error("format must be png, jpeg, or webp.");
+    }
+
+    const blendValue = form.get("lightingBlend");
+    const lightingBlend = blendValue === null ? "multiply" : String(blendValue);
+    if (!["over", "multiply", "soft-light", "hard-light"].includes(lightingBlend)) {
+      throw new Error("lightingBlend is not supported.");
+    }
+
+    const quality = readNumber(form, "quality", 92);
+    if (quality !== undefined && (quality < 1 || quality > 100)) {
+      throw new Error("quality must be between 1 and 100.");
+    }
+    const displacementScale = readNumber(form, "displacementScale", 2);
+    if (displacementScale !== undefined && (displacementScale < 0 || displacementScale > 10000)) {
+      throw new Error("displacementScale must be between 0 and 10000.");
+    }
+    const lightingOpacity = readNumber(form, "lightingOpacity", 0.35);
+    if (lightingOpacity !== undefined && (lightingOpacity < 0 || lightingOpacity > 1)) {
+      throw new Error("lightingOpacity must be between 0 and 1.");
+    }
+
+    const output = await renderMockup(
+      {
+        base: base!,
+        mask: mask!,
+        area,
+        perspective,
+        displacementMap,
+        displacementScale,
+        lighting,
+        lightingBlend: lightingBlend as MockupBlend,
+        lightingOpacity,
+      },
+      artwork!,
+      { format: format as "png" | "jpeg" | "webp", quality },
+    );
+
+    const mime = format === "jpeg" ? "image/jpeg" : `image/${format}`;
+    return new Response(new Uint8Array(output), {
+      status: 200,
+      headers: {
+        "Content-Type": mime,
+        "Content-Length": String(output.length),
+        "Content-Disposition": `attachment; filename="moxy-mockup.${format === "jpeg" ? "jpg" : format}"`,
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Mockup rendering failed.";
+    const status = message.includes("exceeds the 20 MB") ? 413 : 400;
+    return jsonError(message, status);
+  }
+}
