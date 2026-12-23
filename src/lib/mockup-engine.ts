@@ -27,6 +27,10 @@ export type MockupTemplate = {
   materialProfile?: MockupMaterialProfile;
   /** Canvas weave strength from 0 to 1. */
   materialStrength?: number;
+  /** Simulated gallery-wrap edge depth in pixels. */
+  canvasDepth?: number;
+  /** Wall-cast shadow strength from 0 to 1. */
+  canvasShadow?: number;
 };
 
 export type MockupRenderOptions = {
@@ -124,6 +128,49 @@ async function applyCanvasMaterial(layer: Buffer, strength: number): Promise<Buf
     }
   }
   return sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).png().toBuffer();
+}
+
+
+async function applyCanvasDepth(
+  image: Buffer,
+  area: MockupTemplate["area"],
+  depth: number,
+  shadow: number,
+): Promise<Buffer> {
+  const { data, info } = await sharp(image).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const output = Buffer.from(data);
+  const d = Math.max(1, Math.min(80, Math.round(depth)));
+  const s = Math.max(0, Math.min(1, shadow));
+  for (let y = 0; y < info.height; y += 1) {
+    for (let x = 0; x < info.width; x += 1) {
+      const insideX = x >= area.left && x < area.left + area.width;
+      const insideY = y >= area.top && y < area.top + area.height;
+      const inside = insideX && insideY;
+      let factor = 1;
+      if (inside) {
+        const edge = Math.min(x - area.left, area.left + area.width - 1 - x, y - area.top, area.top + area.height - 1 - y);
+        if (edge < d) {
+          const side = 0.72 + 0.28 * (edge / d);
+          factor *= side;
+        }
+      } else if (s > 0) {
+        const dx = x < area.left ? area.left - x : x >= area.left + area.width ? x - (area.left + area.width - 1) : 0;
+        const dy = y < area.top ? area.top - y : y >= area.top + area.height ? y - (area.top + area.height - 1) : 0;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        if (distance <= d * 2.5) {
+          const falloff = Math.exp(-(distance * distance) / (2 * Math.pow(d * 0.9, 2)));
+          factor *= 1 - s * 0.42 * falloff;
+        }
+      }
+      if (factor < 0.999) {
+        const offset = (y * info.width + x) * 4;
+        for (let channel = 0; channel < 3; channel += 1) {
+          output[offset + channel] = Math.round(output[offset + channel] * factor);
+        }
+      }
+    }
+  }
+  return sharp(output, { raw: { width: info.width, height: info.height, channels: 4 } }).png().toBuffer();
 }
 
 async function applyLighting(
@@ -260,6 +307,16 @@ export async function renderMockup(
       );
       output = sharp(composed);
     }
+  }
+
+  if (template.materialProfile === "canvas") {
+    const finished = await applyCanvasDepth(
+      await output.png().toBuffer(),
+      template.area,
+      template.canvasDepth ?? 18,
+      template.canvasShadow ?? 0.24,
+    );
+    output = sharp(finished);
   }
 
   const format = options.format ?? "png";
