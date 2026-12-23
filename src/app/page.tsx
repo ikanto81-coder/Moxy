@@ -10,7 +10,7 @@ const imageFields: { key: ImageKey; title: string; required: boolean; hint: stri
   { key: "artwork", title: "Print artwork", required: true, hint: "Transparent PNG artwork gives the cleanest result." },
   { key: "mask", title: "Print-area mask", required: true, hint: "White reveals the artwork; black hides it. Use the print area's dimensions." },
   { key: "displacement", title: "Surface displacement map", required: false, hint: "Optional RGB map: red and green channels bend the artwork." },
-  { key: "lighting", title: "Lighting map", required: false, hint: "Optional highlights and shadows, blended into the print area." },
+  { key: "lighting", title: "Lighting map", required: false, hint: "Optional highlights and shadows, blended into the print area. For canvas, this restores natural surface depth." },
 ];
 
 export default function Home() {
@@ -73,7 +73,7 @@ export default function Home() {
       const file = files[key];
       if (file) body.append(key, file);
     }
-    body.append("area", JSON.stringify(numericArea));\n    body.append("productKind", productKind);
+    body.append("area", JSON.stringify(numericArea));\n    body.append("productKind", productKind);\n    body.append("materialProfile", productKind === "wall-art" ? "canvas" : "standard");\n    if (productKind === "wall-art") body.append("materialStrength", "0.22");
     body.append("format", format);
     body.append("quality", quality);
     body.append("lightingOpacity", lightingOpacity);
