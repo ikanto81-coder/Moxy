@@ -289,7 +289,7 @@ export async function renderMockup(
     printLayer = await applyCanvasMaterial(printLayer, template.materialStrength ?? 0.22);
   }
 
-  let canvasBase = normalizedBase;
+  let canvasBase: Buffer = normalizedBase;
   if (template.materialProfile === "canvas") {
     canvasBase = await applyCanvasFrame(
       normalizedBase,
