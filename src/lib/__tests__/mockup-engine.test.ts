@@ -220,7 +220,7 @@ test("canvas material profile adds subtle deterministic weave without changing t
   const base = await solidImage(40, 40, "#777777");
   const artwork = await solidImage(20, 20, "#c8a080");
   const maskPixels = Buffer.alloc(20 * 20, 255);
-  maskPixels[0] = 0;
+  maskPixels[10 * 20 + 10] = 0;
   const mask = await sharp(maskPixels, { raw: { width: 20, height: 20, channels: 1 } }).png().toBuffer();
   const template = { base, mask, area: { left: 10, top: 10, width: 20, height: 20 }, materialProfile: "canvas" as const, materialStrength: 0.8 };
   const first = await renderMockup(template, artwork);
@@ -231,7 +231,7 @@ test("canvas material profile adds subtle deterministic weave without changing t
   const p1 = (11 * a.info.width + 11) * 4;
   const p2 = (11 * a.info.width + 12) * 4;
   assert.notEqual(a.data[p1], a.data[p2]);
-  const outside = (10 * a.info.width + 10) * 4;
+  const outside = (20 * a.info.width + 20) * 4;
   assert.deepEqual([...a.data.subarray(outside, outside + 3)], [119, 119, 119]);
 });
 
@@ -259,4 +259,21 @@ test("canvas finish applies edge shading and a cast shadow deterministically", a
   const shadow = (18 * a.info.width + 32) * 4;
   assert.ok(a.data[edge] < a.data[center], "canvas perimeter should be darker than its center");
   assert.ok(a.data[shadow] < 170, "cast shadow should darken pixels just outside the canvas");
+});
+
+
+test("canvas frame creates visible extruded side surfaces around the front face", async () => {
+  const base = await solidImage(100, 100, "#b0b0b0");
+  const artwork = await solidImage(40, 40, "#d0a070");
+  const mask = await solidImage(40, 40, "#ffffff");
+  const standard = await renderMockup({ base, mask, area: { left: 30, top: 30, width: 40, height: 40 } }, artwork);
+  const canvas = await renderMockup({
+    base, mask, area: { left: 30, top: 30, width: 40, height: 40 },
+    materialProfile: "canvas", canvasDepth: 12, canvasShadow: 0.5,
+  }, artwork);
+  const a = await rawRgba(standard);
+  const b = await rawRgba(canvas);
+  const pixel = (data: Buffer, x: number, y: number) => [...data.subarray((y * 100 + x) * 4, (y * 100 + x) * 4 + 3)];
+  assert.notDeepEqual(pixel(b.data, 70, 50), pixel(a.data, 70, 50), "right extruded side must be rendered");
+  assert.notDeepEqual(pixel(b.data, 50, 70), pixel(a.data, 50, 70), "bottom extruded side must be rendered");
 });
