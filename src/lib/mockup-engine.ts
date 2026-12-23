@@ -23,6 +23,10 @@ export type MockupTemplate = {
   lightingBlend?: MockupBlend;
   /** Strength of the lighting map, from 0 to 1. Defaults to 0.35. */
   lightingOpacity?: number;
+  /** Applies a subtle woven surface response to canvas artwork. */
+  materialProfile?: MockupMaterialProfile;
+  /** Canvas weave strength from 0 to 1. */
+  materialStrength?: number;
 };
 
 export type MockupRenderOptions = {
@@ -97,6 +101,29 @@ async function maskedLayer(
   })
     .png()
     .toBuffer();
+}
+
+
+/**
+ * Adds a restrained, deterministic woven canvas grain to visible artwork pixels.
+ * Alpha is left untouched so the print mask remains exact.
+ */
+async function applyCanvasMaterial(layer: Buffer, strength: number): Promise<Buffer> {
+  const { data, info } = await sharp(layer).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const amount = Math.max(0, Math.min(1, strength));
+  for (let y = 0; y < info.height; y += 1) {
+    for (let x = 0; x < info.width; x += 1) {
+      const offset = (y * info.width + x) * 4;
+      if (data[offset + 3] === 0) continue;
+      const weave = (((x * 17 + y * 31) % 7) - 3) * 1.15;
+      const cross = ((x % 3 === 0 ? 1 : 0) - (y % 3 === 0 ? 1 : 0)) * 2.2;
+      const delta = (weave + cross) * amount;
+      for (let channel = 0; channel < 3; channel += 1) {
+        data[offset + channel] = Math.max(0, Math.min(255, Math.round(data[offset + channel] + delta)));
+      }
+    }
+  }
+  return sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).png().toBuffer();
 }
 
 async function applyLighting(
