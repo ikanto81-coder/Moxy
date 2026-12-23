@@ -255,7 +255,6 @@ test("canvas finish applies edge shading and a cast shadow deterministically", a
   const b = await rawRgba(second);
   assert.deepEqual(a.data, b.data);
   const center = (32 * a.info.width + 32) * 4;
-  const edge = (20 * a.info.width + 32) * 4;
   const shadow = (18 * a.info.width + 32) * 4;
   assert.ok(a.data[center] > 100, "front canvas artwork should remain visible");
   assert.ok(a.data[shadow] < 170, "cast shadow should darken pixels just outside the canvas");
