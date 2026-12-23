@@ -98,6 +98,73 @@ async function maskedLayer(
     .toBuffer();
 }
 
+async function applyLighting(
+  base: Buffer,
+  lighting: Buffer,
+  baseWidth: number,
+  baseHeight: number,
+  left: number,
+  top: number,
+  width: number,
+  height: number,
+  opacity: number,
+  blend: MockupBlend,
+): Promise<Buffer> {
+  const [baseRaw, lightRaw] = await Promise.all([
+    sharp(base).ensureAlpha().raw().toBuffer({ resolveWithObject: true }),
+    sharp(lighting).ensureAlpha().raw().toBuffer({ resolveWithObject: true }),
+  ]);
+  const output = Buffer.from(baseRaw.data);
+
+  const blendChannel = (backdropByte: number, sourceByte: number): number => {
+    const backdrop = backdropByte / 255;
+    const source = sourceByte / 255;
+    if (blend === "multiply") return backdrop * source;
+    if (blend === "hard-light") {
+      return source <= 0.5
+        ? 2 * backdrop * source
+        : 1 - 2 * (1 - backdrop) * (1 - source);
+    }
+    if (blend === "soft-light") {
+      if (source <= 0.5) return backdrop - (1 - 2 * source) * backdrop * (1 - backdrop);
+      const d = backdrop <= 0.25
+        ? ((16 * backdrop - 12) * backdrop + 4) * backdrop
+        : Math.sqrt(backdrop);
+      return backdrop + (2 * source - 1) * (d - backdrop);
+    }
+    return source;
+  };
+
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const baseOffset = ((top + y) * baseWidth + left + x) * 4;
+      const lightOffset = (y * width + x) * 4;
+      const backdropAlpha = baseRaw.data[baseOffset + 3] / 255;
+      const sourceAlpha = (lightRaw.data[lightOffset + 3] / 255) * opacity;
+      if (sourceAlpha <= 0) continue;
+
+      const outAlpha = sourceAlpha + backdropAlpha * (1 - sourceAlpha);
+      for (let channel = 0; channel < 3; channel += 1) {
+        const backdrop = baseRaw.data[baseOffset + channel];
+        const source = lightRaw.data[lightOffset + channel];
+        const blended = blendChannel(backdrop, source);
+        const premultiplied =
+          (1 - sourceAlpha) * backdropAlpha * backdrop +
+          (1 - backdropAlpha) * sourceAlpha * source +
+          backdropAlpha * sourceAlpha * blended * 255;
+        output[baseOffset + channel] = outAlpha > 0
+          ? Math.max(0, Math.min(255, Math.round(premultiplied / outAlpha)))
+          : 0;
+      }
+      output[baseOffset + 3] = Math.round(outAlpha * 255);
+    }
+  }
+
+  return sharp(output, {
+    raw: { width: baseWidth, height: baseHeight, channels: 4 },
+  }).png().toBuffer();
+}
+
 /**
  * Composites artwork into a product photograph using a print-area mask.
  *
@@ -148,22 +215,19 @@ export async function renderMockup(
     const opacity = Math.max(0, Math.min(1, template.lightingOpacity ?? 0.35));
     if (opacity > 0) {
       const blend = template.lightingBlend ?? "multiply";
-      const lightingAlpha = await sharp(lightingLayer)
-        .ensureAlpha()
-        .extractChannel(3)
-        .linear(opacity, 0)
-        .raw()
-        .toBuffer();
-      const opacityAdjustedLighting = await sharp(lightingLayer)
-        .removeAlpha()
-        .joinChannel(lightingAlpha, {
-          raw: { width, height, channels: 1 },
-        })
-        .png()
-        .toBuffer();
-      output = sharp(await output.png().toBuffer()).composite([
-        { input: opacityAdjustedLighting, left, top, blend },
-      ]);
+      const composed = await applyLighting(
+        await output.png().toBuffer(),
+        lightingLayer,
+        imageWidth,
+        imageHeight,
+        left,
+        top,
+        width,
+        height,
+        opacity,
+        blend,
+      );
+      output = sharp(composed);
     }
   }
 
