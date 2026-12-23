@@ -1,7 +1,7 @@
 import sharp from "sharp";
 import { warpArtwork, type PerspectiveQuad } from "./surface-warp";
 
-export type MockupBlend = "over" | "multiply" | "soft-light" | "hard-light";
+export type MockupBlend = "over" | "multiply" | "soft-light" | "hard-light";\nexport type MockupMaterialProfile = "standard" | "canvas";
 
 export type MockupTemplate = {
   /** Full-resolution product photograph. */
@@ -204,7 +204,7 @@ export async function renderMockup(
           displacementScale: template.displacementScale ?? 2,
         })
       : artwork;
-  const printLayer = await maskedLayer(surfaceArtwork, template.mask, width, height);
+  let printLayer = await maskedLayer(surfaceArtwork, template.mask, width, height);\n  if (template.materialProfile === "canvas") {\n    printLayer = await applyCanvasMaterial(printLayer, template.materialStrength ?? 0.22);\n  }
 
   let output = sharp(normalizedBase).composite([
     { input: printLayer, left, top, blend: "over" },
