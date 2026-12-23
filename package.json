@@ -1,0 +1,19 @@
+{
+  "name": "moxy",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Independent product mockup rendering engine",
+  "license": "UNLICENSED",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test:moxy": "tsx --test src/lib/__tests__/*.test.ts"
+  },
+  "dependencies": {
+    "sharp": "^0.34.5"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.3",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3"
+  }
+}
