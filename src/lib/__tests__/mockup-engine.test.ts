@@ -234,3 +234,29 @@ test("canvas material profile adds subtle deterministic weave without changing t
   const outside = (10 * a.info.width + 10) * 4;
   assert.deepEqual([...a.data.subarray(outside, outside + 3)], [119, 119, 119]);
 });
+
+
+test("canvas finish applies edge shading and a cast shadow deterministically", async () => {
+  const base = await solidImage(64, 64, "#aaaaaa");
+  const artwork = await solidImage(24, 24, "#d0b090");
+  const mask = await solidImage(24, 24, "#ffffff");
+  const template = {
+    base,
+    mask,
+    area: { left: 20, top: 20, width: 24, height: 24 },
+    materialProfile: "canvas" as const,
+    materialStrength: 0.2,
+    canvasDepth: 6,
+    canvasShadow: 0.8,
+  };
+  const first = await renderMockup(template, artwork);
+  const second = await renderMockup(template, artwork);
+  const a = await rawRgba(first);
+  const b = await rawRgba(second);
+  assert.deepEqual(a.data, b.data);
+  const center = (32 * a.info.width + 32) * 4;
+  const edge = (20 * a.info.width + 32) * 4;
+  const shadow = (18 * a.info.width + 32) * 4;
+  assert.ok(a.data[edge] < a.data[center], "canvas perimeter should be darker than its center");
+  assert.ok(a.data[shadow] < 170, "cast shadow should darken pixels just outside the canvas");
+});
