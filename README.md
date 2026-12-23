@@ -1,28 +1,48 @@
 # Moxy
 
-Independent product mockup studio and deterministic rendering engine.
+Moxy is an independent, web-first product mockup studio and deterministic rendering engine. It is not part of Catalox and has no runtime dependency on Catalox.
 
-Moxy is developed as a standalone application. It is not part of Catalox and has no runtime dependency on Catalox.
+## Product direction
 
-## V1 engine
+Create realistic product mockups from source artwork and reusable product templates. The first release focuses on apparel, mugs and tote bags using a template-driven rendering pipeline.
 
-- Sharp-based product image compositor
-- Alpha/grayscale print masks
+## Current engine capabilities
+
+- Sharp-based server-side image compositing
+- Grayscale and alpha print masks
 - Four-corner perspective mapping
-- RGB displacement maps
-- Optional masked lighting and shadow maps
-- PNG, JPEG and WebP output
+- RGB displacement maps for authored surface deformation
+- Optional masked lighting/shadow maps
+- PNG, JPEG and WebP export
 
-## Development
+## Web application
+
+The repository includes a Next.js/React studio shell and a health endpoint. The interactive upload, template editor and rendering workflow are planned next; the current home screen is an early scaffold.
+
+## Stack
+
+- Next.js + React + TypeScript
+- Sharp for image processing
+- Template-driven 2D surface rendering
+- Future persistence and object-storage adapters will be selected before production
+
+## Local development
 
 ```bash
 npm install
-npm run typecheck
-npm run test:moxy
+npm run dev
 ```
 
-## Current scope
+Validation:
 
-The first engine release is a deterministic 2D image pipeline. It does not yet provide full 3D garment simulation, automatic wrinkle inference, or automatic print-area detection. Product-specific surface maps must currently be authored.
+```bash
+npm run typecheck
+npm run test:moxy
+npm run build
+```
 
-See [the engine documentation](docs/mockup-engine-v1.md).
+## Scope and limitations
+
+The first engine release is a deterministic 2D image pipeline. It does not yet provide full 3D garment simulation, automatic wrinkle inference, automatic print-area detection or AI scene generation. Product-specific displacement and lighting maps currently need to be authored.
+
+See [Architecture](docs/ARCHITECTURE.md), [Roadmap](docs/ROADMAP.md) and [Engine V1](docs/mockup-engine-v1.md).
