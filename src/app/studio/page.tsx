@@ -42,7 +42,8 @@ async function recolorProductImage(source: File, color: string): Promise<File> {
     bitmap.close();
   }
 }
-\nconst productKinds: { value: ProductKind; label: string; guidance: string }[] = [
+
+const productKinds: { value: ProductKind; label: string; guidance: string }[] = [
   { value: "apparel", label: "T-shirt / Apparel", guidance: "Manual 2D compositing only. Upload and align your own garment photo, print mask and optional fabric maps; this is not a calibrated garment template." },
   { value: "drinkware", label: "Mug / Drinkware", guidance: "Manual 2D compositing only. A cylindrical wrap and seam are not generated automatically; supply a prepared photo, mask and surface maps." },
   { value: "bags", label: "Tote bag", guidance: "Manual 2D compositing only. No calibrated tote template is included; supply your own product photo, print mask and fabric maps." },
