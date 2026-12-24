@@ -282,7 +282,7 @@ async function placeArtwork(
   const targetHeight = Math.max(1, Math.round(height * placement.scaleY));
   const transformed = await sharp(artwork, { failOn: "none" })
     .rotate()
-    .resize(targetWidth, targetHeight, { fit: "fill" })
+    .resize(targetWidth, targetHeight, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
     .rotate(placement.rotation, { background: { r: 0, g: 0, b: 0, alpha: 0 } })
     .png()
     .toBuffer();
