@@ -18,6 +18,7 @@ const clamp = (value: number, min: number, max: number) => Math.max(min, Math.mi
 export default function ArtworkPlacementEditor({ artworkUrl, productUrl, printArea, onPlacementChange }: Props) {
   const stage = useRef<HTMLDivElement>(null);
   const [placement, setPlacement] = useState<Placement>(initialPlacement);
+  const [productSize, setProductSize] = useState({ width: 1, height: 1 });
   const [gesture, setGesture] = useState<{
     mode: Handle; pointerId: number; startX: number; startY: number; initial: Placement;
   } | null>(null);
@@ -92,11 +93,11 @@ export default function ArtworkPlacementEditor({ artworkUrl, productUrl, printAr
           <button type="button" onClick={() => update({ ...placement, rotation: placement.rotation + 90 })}>+90°</button>
         </div>
       </div>
-      <div className="moxy-placement-stage" ref={stage}>
-        <img className="moxy-placement-product" src={productUrl} alt="Selected product template" draggable={false} />
+      <div className="moxy-placement-stage" ref={stage} style={{ aspectRatio: `${productSize.width} / ${productSize.height}` }}>
+        <img className="moxy-placement-product" src={productUrl} alt="Selected product template" draggable={false} onLoad={(event) => setProductSize({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })} />
         <div className="moxy-print-boundary" style={{
-          left: `${printArea.left / 500 * 100}%`, top: `${printArea.top / 500 * 100}%`,
-          width: `${printArea.width / 500 * 100}%`, height: `${printArea.height / 500 * 100}%`,
+          left: `${printArea.left / productSize.width * 100}%`, top: `${printArea.top / productSize.height * 100}%`,
+          width: `${printArea.width / productSize.width * 100}%`, height: `${printArea.height / productSize.height * 100}%`,
         }}>
           <img
             className="moxy-placement-artwork"
