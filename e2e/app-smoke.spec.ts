@@ -82,6 +82,7 @@ test("render API produces a real PNG mockup from uploaded images", async ({ requ
       artwork: { name: "artwork.png", mimeType: "image/png", buffer: artwork },
       mask: { name: "mask.png", mimeType: "image/png", buffer: mask },
       area: JSON.stringify({ left: 2, top: 2, width: 4, height: 4 }),
+      placement: JSON.stringify({ x: 0.75, y: 0.5, scaleX: 0.5, scaleY: 0.5, rotation: 0 }),
       format: "png",
       quality: "92",
     },
@@ -93,6 +94,10 @@ test("render API produces a real PNG mockup from uploaded images", async ({ requ
   expect(metadata.width).toBe(8);
   expect(metadata.height).toBe(8);
   expect(metadata.format).toBe("png");
+  const { data, info } = await sharp(output).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const pixel = (x: number, y: number) => [...data.subarray((y * info.width + x) * 4, (y * info.width + x) * 4 + 3)];
+  expect(pixel(5, 4)).toEqual([220, 30, 60]);
+  expect(pixel(3, 4)).toEqual([119, 119, 119]);
 });
 
 test("render API exports PNG, JPEG and WebP with matching response headers", async ({ request }) => {
