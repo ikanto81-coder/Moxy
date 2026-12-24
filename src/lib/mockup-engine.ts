@@ -33,7 +33,20 @@ export type MockupTemplate = {
   canvasShadow?: number;
 };
 
+export type ArtworkPlacement = {
+  /** Artwork center within print area, normalized 0..1. */
+  x: number;
+  y: number;
+  /** Independent scale factors relative to the print area. */
+  scaleX: number;
+  scaleY: number;
+  /** Clockwise rotation in degrees. */
+  rotation: number;
+};
+
 export type MockupRenderOptions = {
+  /** Optional normalized artwork transform, applied before masking. */
+  placement?: ArtworkPlacement;
   /** Output format. Defaults to PNG to preserve transparent template edges. */
   format?: "png" | "jpeg" | "webp";
   quality?: number;
@@ -252,6 +265,36 @@ async function applyLighting(
  * perspective and image-map displacement. It does not simulate full fabric
  * physics, automatic wrinkle detection, or 3D cylindrical geometry.
  */
+async function placeArtwork(
+  artwork: Buffer,
+  width: number,
+  height: number,
+  placement?: ArtworkPlacement,
+): Promise<Buffer> {
+  if (!placement) return sharp(artwork).png().toBuffer();
+  const values = [placement.x, placement.y, placement.scaleX, placement.scaleY, placement.rotation];
+  if (!values.every(Number.isFinite) || placement.x < 0 || placement.x > 1 ||
+      placement.y < 0 || placement.y > 1 || placement.scaleX <= 0 || placement.scaleX > 3 ||
+      placement.scaleY <= 0 || placement.scaleY > 3 || Math.abs(placement.rotation) > 3600) {
+    throw new Error("Artwork placement values are outside the supported range.");
+  }
+  const targetWidth = Math.max(1, Math.round(width * placement.scaleX));
+  const targetHeight = Math.max(1, Math.round(height * placement.scaleY));
+  const transformed = await sharp(artwork, { failOn: "none" })
+    .rotate()
+    .resize(targetWidth, targetHeight, { fit: "fill" })
+    .rotate(placement.rotation, { background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .png()
+    .toBuffer();
+  const metadata = await sharp(transformed).metadata();
+  const left = Math.round(width * placement.x - (metadata.width ?? width) / 2);
+  const top = Math.round(height * placement.y - (metadata.height ?? height) / 2);
+  return sharp({ create: { width, height, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+    .composite([{ input: transformed, left, top }])
+    .png()
+    .toBuffer();
+}
+
 export async function renderMockup(
   template: MockupTemplate,
   artwork: Buffer,
@@ -274,16 +317,17 @@ export async function renderMockup(
 
   assertArea(template.area, imageWidth, imageHeight);
   const { left, top, width, height } = template.area;
+  const placedArtwork = await placeArtwork(artwork, width, height, options.placement);
   const surfaceArtwork =
     template.perspective || template.displacementMap
-      ? await warpArtwork(artwork, {
+      ? await warpArtwork(placedArtwork, {
           width,
           height,
           perspective: template.perspective,
           displacementMap: template.displacementMap,
           displacementScale: template.displacementScale ?? 2,
         })
-      : artwork;
+      : placedArtwork;
   let printLayer = await maskedLayer(surfaceArtwork, template.mask, width, height);
   if (template.materialProfile === "canvas") {
     printLayer = await applyCanvasMaterial(printLayer, template.materialStrength ?? 0.22);
