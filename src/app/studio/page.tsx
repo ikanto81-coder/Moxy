@@ -1,0 +1,257 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+type ImageKey = "base" | "artwork" | "mask" | "displacement" | "lighting";
+type AreaKey = "left" | "top" | "width" | "height";
+type ProductKind = "apparel" | "drinkware" | "bags" | "wall-art";
+
+const productKinds: { value: ProductKind; label: string; guidance: string }[] = [
+  { value: "apparel", label: "T-shirt / Apparel", guidance: "Use a fabric photo and a mask covering the printable garment area. Displacement and lighting maps help preserve folds." },
+  { value: "drinkware", label: "Mug / Drinkware", guidance: "For a mug wrap, define the visible print region carefully. A cylindrical displacement map helps artwork follow the curved surface." },
+  { value: "bags", label: "Tote bag", guidance: "Use a canvas or fabric photo with a mask over the printable panel. Add fabric folds through displacement and lighting maps." },
+  { value: "wall-art", label: "Canvas wall art", guidance: "Use a straight-on product photo of the stretched canvas. The mask should cover the printable front face; add lighting and a texture map for realistic canvas grain and shadows." },
+];
+
+const imageFields: { key: ImageKey; title: string; required: boolean; hint: string }[] = [
+  { key: "base", title: "Product photo", required: true, hint: "The full product photograph." },
+  { key: "artwork", title: "Print artwork", required: true, hint: "Transparent PNG artwork gives the cleanest result." },
+  { key: "mask", title: "Print-area mask", required: true, hint: "White reveals the artwork; black hides it. Use the print area's dimensions." },
+  { key: "displacement", title: "Surface displacement map", required: false, hint: "Optional RGB map: red and green channels bend the artwork." },
+  { key: "lighting", title: "Lighting map", required: false, hint: "Optional highlights and shadows, blended into the print area. For canvas, this restores natural surface depth." },
+];
+
+export default function Home() {
+  const [files, setFiles] = useState<Partial<Record<ImageKey, File>>>({});
+  const [productKind, setProductKind] = useState<ProductKind>("apparel");
+  const [area, setArea] = useState<Record<AreaKey, string>>({
+    left: "0", top: "0", width: "600", height: "600",
+  });
+  const [format, setFormat] = useState("png");
+  const [quality, setQuality] = useState("92");
+  const [lightingOpacity, setLightingOpacity] = useState("0.35");
+  const [canvasDepth, setCanvasDepth] = useState("18");
+  const [canvasShadow, setCanvasShadow] = useState("0.24");
+  const [perspectiveJson, setPerspectiveJson] = useState("");
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [resultName, setResultName] = useState("");
+
+  useEffect(() => {
+    if (!previewUrl) return;
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [previewUrl]);
+
+  function updateFile(key: ImageKey, file?: File) {
+    setFiles((current) => {
+      const next = { ...current };
+      if (file) next[key] = file;
+      else delete next[key];
+      return next;
+    });
+    if (key === "mask" && file) {
+      createImageBitmap(file).then((image) => {
+        setArea((current) => ({ ...current, width: String(image.width), height: String(image.height) }));
+        image.close();
+      }).catch(() => undefined);
+    }
+    setError("");
+  }
+
+  function updateArea(key: AreaKey, value: string) {
+    setArea((current) => ({ ...current, [key]: value }));
+  }
+
+  async function handleRender(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    if (!files.base || !files.artwork || !files.mask) {
+      setError("Add the product photo, artwork and print-area mask first.");
+      return;
+    }
+
+    const numericArea = Object.fromEntries(
+      Object.entries(area).map(([key, value]) => [key, Number(value)]),
+    ) as Record<AreaKey, number>;
+    if (Object.values(numericArea).some((value) => !Number.isInteger(value) || value < 0) ||
+        numericArea.width < 2 || numericArea.height < 2) {
+      setError("Print-area coordinates must be non-negative whole pixels; width and height must be at least 2.");
+      return;
+    }
+
+    const body = new FormData();
+    for (const key of Object.keys(files) as ImageKey[]) {
+      const file = files[key];
+      if (file) body.append(key, file);
+    }
+    body.append("area", JSON.stringify(numericArea));
+    body.append("productKind", productKind);
+    body.append("materialProfile", productKind === "wall-art" ? "canvas" : "standard");
+    if (productKind === "wall-art") body.append("materialStrength", "0.22");
+    body.append("format", format);
+    body.append("quality", quality);
+    body.append("lightingOpacity", lightingOpacity);
+    if (perspectiveJson.trim()) {
+      try { JSON.parse(perspectiveJson); body.append("perspective", perspectiveJson); }
+      catch { setError("Perspective must be valid JSON with normalized TL, TR, BR and BL corners."); return; }
+    }
+    if (productKind === "wall-art") {
+      body.append("canvasDepth", canvasDepth);
+      body.append("canvasShadow", canvasShadow);
+    }
+
+    setBusy(true);
+    try {
+      const response = await fetch("/api/mockup/render", { method: "POST", body });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({ error: "Render request failed." }));
+        throw new Error(payload.error || "Render request failed.");
+      }
+      const blob = await response.blob();
+      const nextUrl = URL.createObjectURL(blob);
+      setPreviewUrl((current) => {
+        if (current) URL.revokeObjectURL(current);
+        return nextUrl;
+      });
+      setResultName(`moxy-${productKind}-mockup.${format === "jpeg" ? "jpg" : format}`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Something went wrong while rendering.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="studio-shell">
+      <header className="topbar">
+        <a className="brand" href="/">moxy<span>.</span></a>
+        <div className="topbar-right"><span className="live-dot" /> LOCAL RENDER STUDIO <span className="version">V1</span></div>
+      </header>
+
+      <section className="intro">
+        <div className="eyebrow">PRODUCT VISUAL WORKSPACE</div>
+        <h1>Make every product<br /><em>look real.</em></h1>
+        <p>Upload a product photo, your artwork and a print-area mask. Moxy composites them into a downloadable mockup. Files are processed for this render and are not saved.</p>
+      </section>
+
+      <div className="studio-grid">
+        <form className="control-panel" onSubmit={handleRender}>
+          <div className="panel-heading">
+            <div><div className="eyebrow">01 / INPUTS</div><h2>Build your mockup</h2></div>
+            <span className="step-count">3 REQUIRED</span>
+          </div>
+
+          <div className="product-kind-field">
+            <label className="number-field">
+              <span>Product category</span>
+              <select value={productKind} onChange={(event) => setProductKind(event.target.value as ProductKind)}>
+                {productKinds.map((kind) => <option key={kind.value} value={kind.value}>{kind.label}</option>)}
+              </select>
+            </label>
+            <p className="helper">{productKinds.find((kind) => kind.value === productKind)?.guidance}</p>
+          </div>
+
+          <div className="upload-list">
+            {imageFields.map((field, index) => (
+              <label className="upload-field" key={field.key}>
+                <span className="upload-index">0{index + 1}</span>
+                <span className="upload-copy">
+                  <strong>{field.title}{field.required && <i> *</i>}</strong>
+                  <small>{files[field.key]?.name || field.hint}</small>
+                </span>
+                <span className="upload-action">{files[field.key] ? "CHANGE" : "ADD FILE"}</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  required={field.required && !files[field.key]}
+                  onChange={(event) => updateFile(field.key, event.target.files?.[0])}
+                />
+              </label>
+            ))}
+          </div>
+
+          <div className="section-divider" />
+          <div className="eyebrow">02 / PRINT PLACEMENT</div>
+          <h3>Position on product photo</h3>
+          <p className="helper">Enter the print area's pixel coordinates on the full product photo. The mask, displacement and lighting maps are resized to this area.</p>
+          <div className="area-grid">
+            {(["left", "top", "width", "height"] as AreaKey[]).map((key) => (
+              <label className="number-field" key={key}>
+                <span>{key}</span>
+                <input type="number" min="0" step="1" value={area[key]} onChange={(event) => updateArea(key, event.target.value)} />
+              </label>
+            ))}
+          </div>
+
+
+          <div className="section-divider" />
+          <div className="eyebrow">SURFACE GEOMETRY</div>
+          <label className="number-field">
+            <span>Perspective quadrilateral · optional normalized JSON</span>
+            <textarea rows={4} value={perspectiveJson} onChange={(event) => setPerspectiveJson(event.target.value)} placeholder='{"topLeft":{"x":0.08,"y":0.04},"topRight":{"x":0.92,"y":0.04},"bottomRight":{"x":0.98,"y":0.96},"bottomLeft":{"x":0.02,"y":0.96}}' />
+          </label>
+          {productKind === "wall-art" && (
+            <>
+              <div className="section-divider" />
+              <div className="eyebrow">CANVAS FINISH</div>
+              <div className="export-grid">
+                <label className="number-field"><span>Gallery edge depth · 1–80 px</span><input type="number" min="1" max="80" value={canvasDepth} onChange={(event) => setCanvasDepth(event.target.value)} /></label>
+                <label className="number-field"><span>Wall shadow · 0–1</span><input type="number" min="0" max="1" step="0.05" value={canvasShadow} onChange={(event) => setCanvasShadow(event.target.value)} /></label>
+              </div>
+              <p className="helper">Adds woven print texture, a shaded gallery-wrap perimeter and a soft cast shadow. Use a mask that isolates the front face.</p>
+            </>
+          )}
+          <div className="section-divider" />
+          <div className="eyebrow">03 / EXPORT</div>
+          <div className="export-grid">
+            <label className="number-field">
+              <span>Format</span>
+              <select value={format} onChange={(event) => setFormat(event.target.value)}>
+                <option value="png">PNG</option><option value="jpeg">JPEG</option><option value="webp">WEBP</option>
+              </select>
+            </label>
+            <label className="number-field">
+              <span>Quality · 1–100</span>
+              <input type="number" min="1" max="100" value={quality} onChange={(event) => setQuality(event.target.value)} />
+            </label>
+          </div>
+          <label className="number-field opacity-field">
+            <span>Lighting strength · 0–1</span>
+            <input type="number" min="0" max="1" step="0.05" value={lightingOpacity} onChange={(event) => setLightingOpacity(event.target.value)} />
+          </label>
+
+          {error && <div className="error-message" role="alert">{error}</div>}
+          <button className="render-button" type="submit" disabled={busy}>
+            {busy ? "Rendering your mockup…" : "Render mockup"} <span>↗</span>
+          </button>
+        </form>
+
+        <section className="preview-panel">
+          <div className="panel-heading">
+            <div><div className="eyebrow">LIVE OUTPUT</div><h2>Preview</h2></div>
+            <span className="step-count">MOXY ENGINE</span>
+          </div>
+          <div className={previewUrl ? "preview-canvas has-image" : "preview-canvas"}>
+            {previewUrl ? <img src={previewUrl} alt="Rendered product mockup preview" /> : (
+              <div className="empty-preview">
+                <div className="preview-mark">m<span>.</span></div>
+                <strong>Your mockup appears here</strong>
+                <p>Add your three required images and render to see the result.</p>
+              </div>
+            )}
+          </div>
+          {previewUrl && (
+            <div className="result-actions">
+              <span>{resultName}</span>
+              <a href={previewUrl} download={resultName}>Download image ↓</a>
+            </div>
+          )}
+          <div className="preview-note"><span className="live-dot" /> RENDERED ON SERVER · TEMPORARY PREVIEW</div>
+        </section>
+      </div>
+
+      <footer className="studio-footer">MOXY · INDEPENDENT PRODUCT MOCKUP ENGINE <span>V1 / EARLY ACCESS</span></footer>
+    </main>
+  );
+}
