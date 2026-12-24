@@ -105,23 +105,22 @@ export default function ArtworkPlacementEditor({ artworkUrl, productUrl, printAr
           left: `${printArea.left / productSize.width * 100}%`, top: `${printArea.top / productSize.height * 100}%`,
           width: `${printArea.width / productSize.width * 100}%`, height: `${printArea.height / productSize.height * 100}%`,
         }}>
-          <img
-            className="moxy-placement-artwork"
-            src={artworkUrl}
-            alt="Uploaded artwork"
-            draggable={false}
+          <div
+            className="moxy-artwork-transform"
             {...pointerProps("move")}
             style={{
               left: `${placement.x * 100}%`, top: `${placement.y * 100}%`,
               transform: `translate(-50%, -50%) rotate(${placement.rotation}deg) scale(${placement.scaleX}, ${placement.scaleY})`,
             }}
-          />
-          <button className="moxy-placement-handle moxy-rotate-handle" type="button" aria-label="Rotate artwork" {...pointerProps("rotate")}>↻</button>
-          <button className="moxy-placement-handle moxy-corner-handle" type="button" aria-label="Resize artwork proportionally" {...pointerProps("corner")}>↘</button>
-          <button className="moxy-placement-edge moxy-edge-east" type="button" aria-label="Stretch width" {...pointerProps("east")} />
-          <button className="moxy-placement-edge moxy-edge-west" type="button" aria-label="Stretch width from left" {...pointerProps("west")} />
-          <button className="moxy-placement-edge moxy-edge-north" type="button" aria-label="Stretch height" {...pointerProps("north")} />
-          <button className="moxy-placement-edge moxy-edge-south" type="button" aria-label="Stretch height from bottom" {...pointerProps("south")} />
+          >
+            <img className="moxy-placement-artwork" src={artworkUrl} alt="Uploaded artwork" draggable={false} />
+            <button className="moxy-placement-handle moxy-rotate-handle" type="button" aria-label="Rotate artwork" {...pointerProps("rotate")}>↻</button>
+            <button className="moxy-placement-handle moxy-corner-handle" type="button" aria-label="Resize artwork proportionally" {...pointerProps("corner")}>↘</button>
+            <button className="moxy-placement-edge moxy-edge-east" type="button" aria-label="Stretch width" {...pointerProps("east")} />
+            <button className="moxy-placement-edge moxy-edge-west" type="button" aria-label="Stretch width from left" {...pointerProps("west")} />
+            <button className="moxy-placement-edge moxy-edge-north" type="button" aria-label="Stretch height" {...pointerProps("north")} />
+            <button className="moxy-placement-edge moxy-edge-south" type="button" aria-label="Stretch height from bottom" {...pointerProps("south")} />
+          </div>
         </div>
       </div>
       {exceedsPrintArea && <p className="moxy-placement-warning" role="alert">Your design extends beyond the print area. Move or resize it to keep the full design inside the boundary.</p>}
