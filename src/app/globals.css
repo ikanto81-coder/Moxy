@@ -195,3 +195,9 @@ body{background-image:radial-gradient(ellipse at 15% 0%,rgba(197,243,107,.055),t
  .product-detail-visual img{height:300px}
  .product-asset-list{grid-template-columns:1fr}
 }
+
+/* Consistent navigation across workspace and studio */
+.studio-navigation{display:flex;align-items:center;gap:8px;margin-left:auto;margin-right:28px}
+.studio-navigation a{padding:9px 11px;border:1px solid transparent;border-radius:4px;color:#aeb3bc;text-decoration:none;font-size:10px;white-space:nowrap}
+.studio-navigation a:hover,.studio-navigation a.studio-navigation-active{border-color:#3c4630;background:#20251c;color:var(--accent)}
+@media(max-width:760px){.studio-shell{padding:14px 16px 24px}.topbar{height:auto;min-height:58px;flex-wrap:wrap;gap:8px;padding-bottom:10px}.studio-navigation{order:3;width:100%;margin:0;overflow-x:auto;border-top:1px solid var(--line);padding-top:8px}.studio-navigation a{padding:8px 9px}.topbar-right{font-size:8px;letter-spacing:1px}.intro{padding:42px 0 30px}}
