@@ -83,6 +83,12 @@ export default function ArtworkPlacementEditor({ artworkUrl, productUrl, printAr
 
   function reset() { update(initialPlacement); }
 
+  const radians = placement.rotation * Math.PI / 180;
+  const halfWidth = (Math.abs(Math.cos(radians)) * placement.scaleX + Math.abs(Math.sin(radians)) * placement.scaleY) / 2;
+  const halfHeight = (Math.abs(Math.sin(radians)) * placement.scaleX + Math.abs(Math.cos(radians)) * placement.scaleY) / 2;
+  const exceedsPrintArea = placement.x - halfWidth < 0 || placement.x + halfWidth > 1 ||
+    placement.y - halfHeight < 0 || placement.y + halfHeight > 1;
+
   return (
     <section className="moxy-placement" aria-label="Artwork placement editor">
       <div className="moxy-placement-toolbar">
@@ -118,6 +124,7 @@ export default function ArtworkPlacementEditor({ artworkUrl, productUrl, printAr
           <button className="moxy-placement-edge moxy-edge-south" type="button" aria-label="Stretch height from bottom" {...pointerProps("south")} />
         </div>
       </div>
+      {exceedsPrintArea && <p className="moxy-placement-warning" role="alert">Your design extends beyond the print area. Move or resize it to keep the full design inside the boundary.</p>}
       <p className="moxy-placement-hint">Drag to move · corner to resize proportionally · side handles to stretch · top handle to rotate.</p>
     </section>
   );
