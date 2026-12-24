@@ -151,3 +151,5 @@ body{background-image:radial-gradient(ellipse at 15% 0%,rgba(197,243,107,.055),t
 .moxy-edge-north{top:-5px}.moxy-edge-south{bottom:-5px}
 .moxy-placement-handle:active,.moxy-placement-edge:active{cursor:grabbing}
 .moxy-placement-hint{margin:0;color:var(--muted);font-size:10px;line-height:1.5}
+
+.moxy-placement-warning{margin:0;padding:10px 12px;border:1px solid #9a5b36;border-radius:4px;background:#2a1c16;color:#ffc39b;font-size:10px;line-height:1.5}
