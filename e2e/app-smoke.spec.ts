@@ -58,3 +58,28 @@ test("studio remains usable at a narrow mobile viewport", async ({ page }) => {
   }));
   expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport);
 });
+
+
+test("render API produces a real PNG mockup from uploaded images", async ({ request }) => {
+  const sharp = (await import("sharp")).default;
+  const base = await sharp({ create: { width: 8, height: 8, channels: 3, background: "#777777" } }).png().toBuffer();
+  const artwork = await sharp({ create: { width: 4, height: 4, channels: 4, background: { r: 220, g: 30, b: 60, alpha: 1 } } }).png().toBuffer();
+  const mask = await sharp({ create: { width: 4, height: 4, channels: 4, background: { r: 255, g: 255, b: 255, alpha: 1 } } }).png().toBuffer();
+  const response = await request.post("/api/mockup/render", {
+    multipart: {
+      base: { name: "base.png", mimeType: "image/png", buffer: base },
+      artwork: { name: "artwork.png", mimeType: "image/png", buffer: artwork },
+      mask: { name: "mask.png", mimeType: "image/png", buffer: mask },
+      area: JSON.stringify({ left: 2, top: 2, width: 4, height: 4 }),
+      format: "png",
+      quality: "92",
+    },
+  });
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toContain("image/png");
+  const output = Buffer.from(await response.body());
+  const metadata = await sharp(output).metadata();
+  expect(metadata.width).toBe(8);
+  expect(metadata.height).toBe(8);
+  expect(metadata.format).toBe("png");
+});
