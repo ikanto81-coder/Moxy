@@ -63,7 +63,7 @@ export default function Home() {
       await saveStoredProject({
         id, name: projectName.trim() || "Untitled project", updatedAt: Date.now(),
         productKind, area, format, quality, lightingOpacity, canvasDepth, canvasShadow,
-        perspectiveJson, files: storedFiles,
+        perspectiveJson, placement, files: storedFiles,
       });
       setSelectedProjectId(id);
       setProjectStatus("Project saved in this browser.");
@@ -105,6 +105,7 @@ export default function Home() {
       setCanvasDepth(project.canvasDepth);
       setCanvasShadow(project.canvasShadow);
       setPerspectiveJson(project.perspectiveJson);
+      setPlacement(project.placement ?? { x: 0.5, y: 0.5, scaleX: 0.82, scaleY: 0.82, rotation: 0 });
       setPreviewUrl((current) => { if (current) URL.revokeObjectURL(current); return null; });
       setProjectStatus("Project reopened. Render again to refresh its preview.");
     } catch (cause) {
