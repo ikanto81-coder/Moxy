@@ -169,3 +169,29 @@ test("studio updates and deletes a saved browser project", async ({ page }) => {
   await expect(page.getByRole("status")).toContainText("Project deleted from this browser.");
   await expect(picker.locator("option", { hasText: "Updated project name" })).toHaveCount(0);
 });
+
+
+test("artwork placement controls render and survive project reopen", async ({ page }) => {
+  const sharp = (await import("sharp")).default;
+  const artwork = await sharp({ create: { width: 80, height: 40, channels: 4, background: { r: 40, g: 120, b: 220, alpha: 1 } } }).png().toBuffer();
+  await page.goto("/studio");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "artwork.png",
+    mimeType: "image/png",
+    buffer: artwork,
+  });
+  await expect(page.getByRole("region", { name: "Artwork placement editor" })).toBeVisible();
+  await page.getByRole("button", { name: "+90°" }).click();
+  await expect(page.locator(".moxy-artwork-transform")).toHaveAttribute("style", /rotate\(90deg\)/);
+
+  await page.getByRole("textbox", { name: "Project name" }).fill("Placement persistence check");
+  await page.getByRole("button", { name: "Save project" }).click();
+  await expect(page.getByRole("status")).toContainText("Project saved in this browser.");
+  const picker = page.getByRole("combobox", { name: "Saved projects" });
+  const option = picker.locator("option", { hasText: "Placement persistence check" });
+  await expect(option).toHaveCount(1);
+  const id = await option.getAttribute("value");
+  await picker.selectOption(id!);
+  await page.getByRole("button", { name: "Reopen project" }).click();
+  await expect(page.locator(".moxy-artwork-transform")).toHaveAttribute("style", /rotate\(90deg\)/);
+});
