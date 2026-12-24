@@ -21,7 +21,7 @@ const imageFields: { key: ImageKey; title: string; required: boolean; hint: stri
 
 export default function Home() {
   const [files, setFiles] = useState<Partial<Record<ImageKey, File>>>({});
-  const [productKind, setProductKind] = useState<ProductKind>("apparel");
+  const [productKind] = useState<ProductKind>("apparel");
   const [area, setArea] = useState<Record<AreaKey, string>>({
     left: "0", top: "0", width: "600", height: "600",
   });
@@ -98,7 +98,6 @@ export default function Home() {
       ) as Partial<Record<ImageKey, File>>;
       setProjectName(project.name);
       setFiles(restoredFiles);
-      setProductKind(project.productKind);
       setArea(project.area);
       setFormat(project.format);
       setQuality(project.quality);
@@ -151,7 +150,6 @@ export default function Home() {
         width: String(payload.area.width),
         height: String(payload.area.height),
       });
-      setProductKind("apparel");
       setTemplateStatus(payload.calibration);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Catalog template could not be loaded.");
@@ -263,9 +261,7 @@ export default function Home() {
           <div className="product-kind-field">
             <label className="number-field">
               <span>Product category</span>
-              <select value={productKind} onChange={(event) => setProductKind(event.target.value as ProductKind)}>
-                {productKinds.map((kind) => <option key={kind.value} value={kind.value}>{kind.label}</option>)}
-              </select>
+              <select value="apparel" disabled aria-label="Available product template"><option value="apparel">Classic T-Shirt · Front</option></select>
             </label>
             <p className="helper">The connected catalog template is Classic T-Shirt · Front. Other product types stay unavailable until their print areas are verified.</p>
           </div>
