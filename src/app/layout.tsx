@@ -3,14 +3,14 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Moxy — Product Mockup Studio",
-  description: "Create realistic product mockups from artwork and reusable templates.",
+  description: "Tasarımını ürün yüzeyine yerleştir, gerçekçi mockup görselleri oluştur.",
 };
 
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="tr">
       <body>{children}</body>
     </html>
   );
