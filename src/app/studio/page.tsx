@@ -85,7 +85,6 @@ export default function Home() {
   const [projectStatus, setProjectStatus] = useState("");
   const [placement, setPlacement] = useState({ x: 0.5, y: 0.5, scaleX: 0.82, scaleY: 0.82, rotation: 0 });
   const [artworkPreviewUrl, setArtworkPreviewUrl] = useState<string | null>(null);
-  const productTemplateUrl = "/vendor/openmerch/apps/demo/public/products/tshirt/basic_tshirt_front.png";
 
   async function refreshSavedProjects() {
     try { setSavedProjects(await listStoredProjects()); }
