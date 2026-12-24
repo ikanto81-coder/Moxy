@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Placement = { x: number; y: number; scaleX: number; scaleY: number; rotation: number };
 type Handle = "move" | "rotate" | "corner" | "east" | "west" | "north" | "south";
@@ -9,15 +9,19 @@ type Props = {
   productUrl: string;
   /** Pixel coordinates relative to the full product image, not CSS units. */
   printArea: { left: number; top: number; width: number; height: number };
+  placement?: Placement;
   onPlacementChange?: (placement: Placement) => void;
 };
 
 const initialPlacement: Placement = { x: .5, y: .5, scaleX: .82, scaleY: .82, rotation: 0 };
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
-export default function ArtworkPlacementEditor({ artworkUrl, productUrl, printArea, onPlacementChange }: Props) {
+export default function ArtworkPlacementEditor({ artworkUrl, productUrl, printArea, placement: externalPlacement, onPlacementChange }: Props) {
   const stage = useRef<HTMLDivElement>(null);
-  const [placement, setPlacement] = useState<Placement>(initialPlacement);
+  const [placement, setPlacement] = useState<Placement>(externalPlacement ?? initialPlacement);
+  useEffect(() => {
+    if (externalPlacement) setPlacement(externalPlacement);
+  }, [externalPlacement?.x, externalPlacement?.y, externalPlacement?.scaleX, externalPlacement?.scaleY, externalPlacement?.rotation]);
   const [productSize, setProductSize] = useState({ width: 1, height: 1 });
   const [gesture, setGesture] = useState<{
     mode: Handle; pointerId: number; startX: number; startY: number; initial: Placement;
