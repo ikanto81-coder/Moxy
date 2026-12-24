@@ -4,6 +4,10 @@ export type StoredProject = {
   name: string;
   updatedAt: number;
   productKind: "apparel" | "drinkware" | "bags" | "wall-art";
+  productId?: string;
+  size?: string;
+  color?: string;
+  surface?: string;
   area: Record<"left" | "top" | "width" | "height", string>;
   format: string;
   quality: string;
