@@ -28,3 +28,17 @@ test("studio can load the catalog product template", async ({ page }) => {
   await expect(page.locator('input[type="file"]').first()).toHaveAttribute("type", "file");
   await expect(page.getByText("classic-tshirt-front.png")).toBeVisible();
 });
+
+
+test("studio saves and reopens a project in browser-local storage", async ({ page }) => {
+  await page.goto("/studio");
+  await page.getByRole("textbox", { name: "Project name" }).fill("Browser persistence check");
+  await page.getByRole("button", { name: "Save project" }).click();
+  await expect(page.getByRole("status")).toContainText("Project saved in this browser.");
+  const projectPicker = page.getByRole("combobox", { name: "Saved projects" });
+  await expect(projectPicker.locator("option", { hasText: "Browser persistence check" })).toHaveCount(1);
+  await projectPicker.selectOption({ label: /Browser persistence check/ });
+  await page.getByRole("button", { name: "Reopen project" }).click();
+  await expect(page.getByRole("status")).toContainText("Project reopened.");
+  await expect(page.getByRole("textbox", { name: "Project name" })).toHaveValue("Browser persistence check");
+});
