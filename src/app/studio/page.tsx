@@ -37,11 +37,47 @@ export default function Home() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [resultName, setResultName] = useState("");
+  const [templateBusy, setTemplateBusy] = useState(false);
+  const [templateStatus, setTemplateStatus] = useState("");
 
   useEffect(() => {
     if (!previewUrl) return;
     return () => URL.revokeObjectURL(previewUrl);
   }, [previewUrl]);
+
+  async function loadCatalogTemplate() {
+    setTemplateBusy(true);
+    setTemplateStatus("");
+    setError("");
+    try {
+      const response = await fetch("/api/catalog/tshirt-classic/template");
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Catalog template could not be loaded.");
+      const [baseResponse, maskResponse] = await Promise.all([
+        fetch(payload.baseUrl),
+        fetch(payload.maskDataUrl),
+      ]);
+      if (!baseResponse.ok || !maskResponse.ok) throw new Error("Product photo or generated mask could not be loaded.");
+      const [baseBlob, maskBlob] = await Promise.all([baseResponse.blob(), maskResponse.blob()]);
+      setFiles((current) => ({
+        ...current,
+        base: new File([baseBlob], "classic-tshirt-front.png", { type: "image/png" }),
+        mask: new File([maskBlob], "classic-tshirt-print-mask.png", { type: "image/png" }),
+      }));
+      setArea({
+        left: String(payload.area.left),
+        top: String(payload.area.top),
+        width: String(payload.area.width),
+        height: String(payload.area.height),
+      });
+      setProductKind("apparel");
+      setTemplateStatus(payload.calibration);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Catalog template could not be loaded.");
+    } finally {
+      setTemplateBusy(false);
+    }
+  }
 
   function updateFile(key: ImageKey, file?: File) {
     setFiles((current) => {
@@ -150,6 +186,14 @@ export default function Home() {
               </select>
             </label>
             <p className="helper">{productKinds.find((kind) => kind.value === productKind)?.guidance}</p>
+          </div>
+
+          <div className="catalog-template-loader">
+            <div><strong>Start from product catalog</strong><small>Classic T-Shirt · Front · OpenMerch source</small></div>
+            <button type="button" onClick={loadCatalogTemplate} disabled={templateBusy}>
+              {templateBusy ? "Loading…" : "Load product template"}
+            </button>
+            {templateStatus && <p role="status">{templateStatus}</p>}
           </div>
 
           <div className="upload-list">
