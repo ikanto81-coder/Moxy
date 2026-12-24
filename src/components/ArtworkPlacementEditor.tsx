@@ -58,7 +58,7 @@ export default function ArtworkPlacementEditor({ artworkUrl, productUrl, printAr
     let scaleX = p.scaleX;
     let scaleY = p.scaleY;
     if (gesture.mode === "corner") {
-      const factor = clamp(1 + (deltaX - deltaY) * .7, .08, 3);
+      const factor = clamp(1 + (deltaX + deltaY) * .7, .08, 3);
       scaleX = p.scaleX * factor;
       scaleY = p.scaleY * factor;
     } else {
