@@ -41,8 +41,8 @@ export default function ArtworkPlacementEditor({ artworkUrl, productUrl, printAr
     const dx = (event.clientX - gesture.startX) / Math.max(1, bounds.width);
     const dy = (event.clientY - gesture.startY) / Math.max(1, bounds.height);
     const p = gesture.initial;
-    const areaWidth = printArea.width / Math.max(1, bounds.width);
-    const areaHeight = printArea.height / Math.max(1, bounds.height);
+    const areaWidth = (printArea.width / Math.max(1, productSize.width)) * bounds.width;
+    const areaHeight = (printArea.height / Math.max(1, productSize.height)) * bounds.height;
 
     if (gesture.mode === "move") {
       update({ ...p, x: clamp(p.x + dx / areaWidth, 0, 1), y: clamp(p.y + dy / areaHeight, 0, 1) });
