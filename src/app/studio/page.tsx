@@ -8,10 +8,10 @@ type AreaKey = "left" | "top" | "width" | "height";
 type ProductKind = "apparel" | "drinkware" | "bags" | "wall-art";
 
 const productKinds: { value: ProductKind; label: string; guidance: string }[] = [
-  { value: "apparel", label: "T-shirt / Apparel", guidance: "Use a fabric photo and a mask covering the printable garment area. Displacement and lighting maps help preserve folds." },
-  { value: "drinkware", label: "Mug / Drinkware", guidance: "For a mug wrap, define the visible print region carefully. A cylindrical displacement map helps artwork follow the curved surface." },
-  { value: "bags", label: "Tote bag", guidance: "Use a canvas or fabric photo with a mask over the printable panel. Add fabric folds through displacement and lighting maps." },
-  { value: "wall-art", label: "Canvas wall art", guidance: "Use a straight-on product photo of the stretched canvas. The mask should cover the printable front face; add lighting and a texture map for realistic canvas grain and shadows." },
+  { value: "apparel", label: "T-shirt / Apparel", guidance: "Manual 2D compositing only. Upload and align your own garment photo, print mask and optional fabric maps; this is not a calibrated garment template." },
+  { value: "drinkware", label: "Mug / Drinkware", guidance: "Manual 2D compositing only. A cylindrical wrap and seam are not generated automatically; supply a prepared photo, mask and surface maps." },
+  { value: "bags", label: "Tote bag", guidance: "Manual 2D compositing only. No calibrated tote template is included; supply your own product photo, print mask and fabric maps." },
+  { value: "wall-art", label: "Canvas wall art", guidance: "Manual 2D compositing with optional canvas finish. Supply a front-face mask and suitable photo; edge wrapping is not generated automatically." },
 ];
 
 const imageFields: { key: ImageKey; title: string; required: boolean; hint: string }[] = [
