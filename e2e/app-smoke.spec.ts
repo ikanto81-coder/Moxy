@@ -35,7 +35,7 @@ test("catalog template API serves the checked-in T-shirt asset and print zone", 
 
 test("studio can load the catalog product template", async ({ page }) => {
   await page.goto("/studio");
-  await expect(page.getByText(/visual mask calibration is still required/)).toBeVisible();
+  await expect(page.getByText(/still require visual verification/)).toBeVisible();
   await expect(page.locator('input[type="file"]')).toHaveCount(1);
   await expect(page.getByText("Your design *")).toBeVisible();
 });
