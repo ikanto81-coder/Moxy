@@ -45,3 +45,16 @@ test("studio saves and reopens a project in browser-local storage", async ({ pag
   await expect(page.getByRole("status")).toContainText("Project reopened.");
   await expect(page.getByRole("textbox", { name: "Project name" })).toHaveValue("Browser persistence check");
 });
+
+
+test("studio remains usable at a narrow mobile viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/studio");
+  await expect(page.getByRole("button", { name: "Load product template" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Render mockup" })).toBeVisible();
+  const dimensions = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    content: document.documentElement.scrollWidth,
+  }));
+  expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport);
+});
