@@ -56,7 +56,7 @@ export default function Home() {
     setProjectStatus("");
     try {
       const storedFiles = Object.fromEntries(
-        Object.entries(files).filter((entry): entry is [string, File] => Boolean(entry[1]))
+        Object.entries(files).filter((entry): entry is [string, File] => entry[0] === "artwork" && Boolean(entry[1]))
           .map(([key, file]) => [key, { blob: file, name: file.name, type: file.type }]),
       );
       const id = selectedProjectId || crypto.randomUUID();
@@ -97,7 +97,7 @@ export default function Home() {
           .map(([key, item]) => [key, new File([item!.blob], item!.name, { type: item!.type })]),
       ) as Partial<Record<ImageKey, File>>;
       setProjectName(project.name);
-      setFiles(restoredFiles);
+      setFiles((current) => ({ ...current, ...restoredFiles }));
       setArea(project.area);
       setFormat(project.format);
       setQuality(project.quality);
