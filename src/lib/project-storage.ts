@@ -11,6 +11,7 @@ export type StoredProject = {
   canvasDepth: string;
   canvasShadow: string;
   perspectiveJson: string;
+  placement?: { x: number; y: number; scaleX: number; scaleY: number; rotation: number };
   files: Partial<Record<StoredImageKey, { blob: Blob; name: string; type: string }>>;
 };
 
