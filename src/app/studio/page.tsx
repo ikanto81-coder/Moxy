@@ -9,7 +9,40 @@ type ImageKey = "base" | "artwork" | "mask" | "displacement" | "lighting";
 type AreaKey = "left" | "top" | "width" | "height";
 type ProductKind = "apparel" | "drinkware" | "bags" | "wall-art";
 
-const productKinds: { value: ProductKind; label: string; guidance: string }[] = [
+
+const PRODUCT_COLORS: Record<string, [number, number, number]> = {
+  source: [255, 255, 255], black: [28, 29, 32], navy: [28, 48, 82],
+  red: [174, 42, 48], forest: [45, 91, 67], grey: [128, 132, 138],
+};
+
+async function recolorProductImage(source: File, color: string): Promise<File> {
+  if (color === "source") return source;
+  const bitmap = await createImageBitmap(source);
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) throw new Error("Canvas is unavailable.");
+    context.drawImage(bitmap, 0, 0);
+    const image = context.getImageData(0, 0, canvas.width, canvas.height);
+    const [red, green, blue] = PRODUCT_COLORS[color] ?? PRODUCT_COLORS.source;
+    for (let i = 0; i < image.data.length; i += 4) {
+      if (image.data[i + 3] === 0) continue;
+      const luminance = (image.data[i] * 0.2126 + image.data[i + 1] * 0.7152 + image.data[i + 2] * 0.0722) / 255;
+      const shade = 0.28 + luminance * 0.9;
+      image.data[i] = Math.min(255, red * shade);
+      image.data[i + 1] = Math.min(255, green * shade);
+      image.data[i + 2] = Math.min(255, blue * shade);
+    }
+    context.putImageData(image, 0, 0);
+    const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error("Could not encode recolored product.")), "image/png"));
+    return new File([blob], `classic-tshirt-${color}.png`, { type: "image/png" });
+  } finally {
+    bitmap.close();
+  }
+}
+\nconst productKinds: { value: ProductKind; label: string; guidance: string }[] = [
   { value: "apparel", label: "T-shirt / Apparel", guidance: "Manual 2D compositing only. Upload and align your own garment photo, print mask and optional fabric maps; this is not a calibrated garment template." },
   { value: "drinkware", label: "Mug / Drinkware", guidance: "Manual 2D compositing only. A cylindrical wrap and seam are not generated automatically; supply a prepared photo, mask and surface maps." },
   { value: "bags", label: "Tote bag", guidance: "Manual 2D compositing only. No calibrated tote template is included; supply your own product photo, print mask and fabric maps." },
@@ -26,6 +59,8 @@ export default function Home() {
   const [selectedProductId, setSelectedProductId] = useState("tshirt-classic");
   const [selectedSize, setSelectedSize] = useState("M");
   const [selectedColor, setSelectedColor] = useState("source");
+  const [originalBase, setOriginalBase] = useState<File | null>(null);
+  const [basePreviewUrl, setBasePreviewUrl] = useState<string | null>(null);
   const [selectedSurface, setSelectedSurface] = useState("front");
   const selectedProduct = mockupCatalog.find((product) => product.id === selectedProductId) ?? mockupCatalog[0];
   const studioReadyProducts = mockupCatalog.filter((product) => product.id === "tshirt-classic");
@@ -58,6 +93,22 @@ export default function Home() {
   }
 
   useEffect(() => { void refreshSavedProjects(); void loadCatalogTemplate(); }, []);
+
+  useEffect(() => {
+    if (!files.base) { setBasePreviewUrl(null); return; }
+    const url = URL.createObjectURL(files.base);
+    setBasePreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [files.base]);
+
+  useEffect(() => {
+    if (!originalBase) return;
+    let cancelled = false;
+    void recolorProductImage(originalBase, selectedColor).then((colored) => {
+      if (!cancelled) setFiles((current) => ({ ...current, base: colored }));
+    }).catch(() => { if (!cancelled) setError("Product color could not be applied to the preview."); });
+    return () => { cancelled = true; };
+  }, [originalBase, selectedColor]);
 
   async function saveProject() {
     setProjectStatus("");
@@ -282,7 +333,7 @@ export default function Home() {
               <label className="number-field"><span>Product category</span><select value="apparel" disabled aria-label="Product category"><option value="apparel">Giyim</option><option disabled>Bardak & termos · yakında</option><option disabled>Çanta · yakında</option><option disabled>Duvar dekoru · yakında</option></select></label>
               <label className="number-field"><span>Product model</span><select value={selectedProductId} onChange={(event) => setSelectedProductId(event.target.value)} aria-label="Product model">{mockupCatalog.map((product) => <option key={product.id} value={product.id} disabled={!studioReadyProducts.some((ready) => ready.id === product.id)}>{product.name}{product.id !== "tshirt-classic" ? " · Hazırlanıyor" : ""}</option>)}</select></label>
               <label className="number-field"><span>Size</span><select value={selectedSize} onChange={(event) => setSelectedSize(event.target.value)}>{selectedProduct.variants.map((variant) => <option key={variant} value={variant}>{variant}</option>)}</select></label>
-              <label className="number-field"><span>Color</span><select value={selectedColor} disabled aria-label="Product color"><option value="source">Kaynak görsel rengi</option></select></label>
+              <label className="number-field"><span>Color</span><select value={selectedColor} onChange={(event) => setSelectedColor(event.target.value)} aria-label="Product color"><option value="source">Original</option><option value="black">Black</option><option value="navy">Navy</option><option value="red">Red</option><option value="forest">Forest green</option><option value="grey">Grey</option></select></label>
               <label className="number-field"><span>Print surface</span><select value={selectedSurface} disabled aria-label="Print surface"><option value="front">Ön yüz · mevcut</option><option value="back" disabled>Arka yüz · kalibrasyon bekliyor</option></select></label>
             </div>
             <p className="helper">Şu anda yalnızca Classic T-Shirt ön yüzü doğrulanmamış erken erişim şablonu olarak bağlıdır. Beden proje ayarı olarak saklanır; renk değiştirme ve arka yüz baskısı, uygun ürün görselleri ve baskı maskeleri eklenene kadar kapalıdır.</p>
@@ -325,7 +376,7 @@ export default function Home() {
             ))}
           </div>
 
-          {artworkPreviewUrl && files.base && <ArtworkPlacementEditor artworkUrl={artworkPreviewUrl} productUrl={productTemplateUrl} printArea={{ left: Number(area.left), top: Number(area.top), width: Number(area.width), height: Number(area.height) }} onPlacementChange={setPlacement} />}
+          {artworkPreviewUrl && basePreviewUrl && <ArtworkPlacementEditor artworkUrl={artworkPreviewUrl} productUrl={basePreviewUrl} printArea={{ left: Number(area.left), top: Number(area.top), width: Number(area.width), height: Number(area.height) }} onPlacementChange={setPlacement} />}
 
           <div className="section-divider" />
           <div className="eyebrow">02 / PRINT PLACEMENT</div>
