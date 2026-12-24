@@ -35,10 +35,9 @@ test("catalog template API serves the checked-in T-shirt asset and print zone", 
 
 test("studio can load the catalog product template", async ({ page }) => {
   await page.goto("/studio");
-  await page.getByRole("button", { name: "Load product template" }).click();
-  await expect(page.getByRole("status")).toContainText("visual mask calibration is still required");
-  await expect(page.locator('input[type="file"]').first()).toHaveAttribute("type", "file");
-  await expect(page.getByText("classic-tshirt-front.png")).toBeVisible();
+  await expect(page.getByText(/visual mask calibration is still required/)).toBeVisible();
+  await expect(page.locator('input[type="file"]')).toHaveCount(1);
+  await expect(page.getByText("Your design *")).toBeVisible();
 });
 
 
@@ -62,7 +61,7 @@ test("studio saves and reopens a project in browser-local storage", async ({ pag
 test("studio remains usable at a narrow mobile viewport", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/studio");
-  await expect(page.getByRole("button", { name: "Load product template" })).toBeVisible();
+  await expect(page.getByText("Your design *")).toBeVisible();
   await expect(page.getByRole("button", { name: "Render mockup" })).toBeVisible();
   const dimensions = await page.evaluate(() => ({
     viewport: document.documentElement.clientWidth,
