@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import ArtworkPlacementEditor from "@/components/ArtworkPlacementEditor";
 import { deleteStoredProject, listStoredProjects, loadStoredProject, saveStoredProject } from "@/lib/project-storage";
 
 type ImageKey = "base" | "artwork" | "mask" | "displacement" | "lighting";
@@ -15,11 +16,7 @@ const productKinds: { value: ProductKind; label: string; guidance: string }[] = 
 ];
 
 const imageFields: { key: ImageKey; title: string; required: boolean; hint: string }[] = [
-  { key: "base", title: "Product photo", required: true, hint: "The full product photograph." },
-  { key: "artwork", title: "Print artwork", required: true, hint: "Transparent PNG artwork gives the cleanest result." },
-  { key: "mask", title: "Print-area mask", required: true, hint: "White reveals the artwork; black hides it. Use the print area's dimensions." },
-  { key: "displacement", title: "Surface displacement map", required: false, hint: "Optional RGB map: red and green channels bend the artwork." },
-  { key: "lighting", title: "Lighting map", required: false, hint: "Optional highlights and shadows, blended into the print area. For canvas, this restores natural surface depth." },
+  { key: "artwork", title: "Your design", required: true, hint: "Upload PNG, JPEG or WebP. Product photo and print mask load from Moxy catalog." },
 ];
 
 export default function Home() {
@@ -44,13 +41,16 @@ export default function Home() {
   const [savedProjects, setSavedProjects] = useState<{ id: string; name: string; updatedAt: number }[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState("");
   const [projectStatus, setProjectStatus] = useState("");
+  const [placement, setPlacement] = useState({ x: 0.5, y: 0.5, scaleX: 0.82, scaleY: 0.82, rotation: 0 });
+  const [artworkPreviewUrl, setArtworkPreviewUrl] = useState<string | null>(null);
+  const productTemplateUrl = "/vendor/openmerch/apps/demo/public/products/tshirt/basic_tshirt_front.png";
 
   async function refreshSavedProjects() {
     try { setSavedProjects(await listStoredProjects()); }
     catch { setProjectStatus("Local project storage is unavailable in this browser."); }
   }
 
-  useEffect(() => { void refreshSavedProjects(); }, []);
+  useEffect(() => { void refreshSavedProjects(); void loadCatalogTemplate(); }, []);
 
   async function saveProject() {
     setProjectStatus("");
@@ -112,6 +112,14 @@ export default function Home() {
       setProjectStatus(cause instanceof Error ? cause.message : "Could not reopen project.");
     }
   }
+
+  useEffect(() => {
+    const artwork = files.artwork;
+    if (!artwork) { setArtworkPreviewUrl(null); return; }
+    const url = URL.createObjectURL(artwork);
+    setArtworkPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [files.artwork]);
 
   useEffect(() => {
     if (!previewUrl) return;
@@ -176,7 +184,7 @@ export default function Home() {
     event.preventDefault();
     setError("");
     if (!files.base || !files.artwork || !files.mask) {
-      setError("Add the product photo, artwork and print-area mask first.");
+      setError("Moxy product template is still loading. Please try again in a moment.");
       return;
     }
 
@@ -201,6 +209,7 @@ export default function Home() {
     body.append("format", format);
     body.append("quality", quality);
     body.append("lightingOpacity", lightingOpacity);
+    body.append("placement", JSON.stringify(placement));
     if (perspectiveJson.trim()) {
       try { JSON.parse(perspectiveJson); body.append("perspective", perspectiveJson); }
       catch { setError("Perspective must be valid JSON with normalized TL, TR, BR and BL corners."); return; }
@@ -241,14 +250,14 @@ export default function Home() {
       <section className="intro">
         <div className="eyebrow">PRODUCT VISUAL WORKSPACE</div>
         <h1>Make every product<br /><em>look real.</em></h1>
-        <p>Upload a product photo, your artwork and a print-area mask. Moxy composites them into a downloadable mockup. Files are processed for this render and are not saved.</p>
+        <p>Choose a product template, upload your design and position it on the print area. Product photos and print masks are supplied by Moxy.</p>
       </section>
 
       <div className="studio-grid">
         <form className="control-panel" onSubmit={handleRender}>
           <div className="panel-heading">
             <div><div className="eyebrow">01 / INPUTS</div><h2>Build your mockup</h2></div>
-            <span className="step-count">3 REQUIRED</span>
+            <span className="step-count">1 UPLOAD</span>
           </div>
 
           <div className="product-kind-field">
@@ -258,7 +267,7 @@ export default function Home() {
                 {productKinds.map((kind) => <option key={kind.value} value={kind.value}>{kind.label}</option>)}
               </select>
             </label>
-            <p className="helper">{productKinds.find((kind) => kind.value === productKind)?.guidance}</p>
+            <p className="helper">The connected catalog template is Classic T-Shirt · Front. Other product types stay unavailable until their print areas are verified.</p>
           </div>
 
           <div className="catalog-template-loader project-storage-panel">
@@ -275,11 +284,8 @@ export default function Home() {
           </div>
 
           <div className="catalog-template-loader">
-            <div><strong>Start from product catalog</strong><small>Classic T-Shirt · Front · OpenMerch source</small></div>
-            <button type="button" onClick={loadCatalogTemplate} disabled={templateBusy}>
-              {templateBusy ? "Loading…" : "Load product template"}
-            </button>
-            {templateStatus && <p role="status">{templateStatus}</p>}
+            <div><strong>Moxy product template</strong><small>Classic T-Shirt · Front · OpenMerch source</small></div>
+            <span role="status">{templateBusy ? "Loading product assets…" : templateStatus || "Product photo and print mask are managed by Moxy."}</span>
           </div>
 
           <div className="upload-list">
@@ -301,18 +307,12 @@ export default function Home() {
             ))}
           </div>
 
+          {artworkPreviewUrl && files.base && <ArtworkPlacementEditor artworkUrl={artworkPreviewUrl} productUrl={productTemplateUrl} printArea={{ left: Number(area.left), top: Number(area.top), width: Number(area.width), height: Number(area.height) }} onPlacementChange={setPlacement} />}
+
           <div className="section-divider" />
           <div className="eyebrow">02 / PRINT PLACEMENT</div>
-          <h3>Position on product photo</h3>
-          <p className="helper">Enter the print area's pixel coordinates on the full product photo. The mask, displacement and lighting maps are resized to this area.</p>
-          <div className="area-grid">
-            {(["left", "top", "width", "height"] as AreaKey[]).map((key) => (
-              <label className="number-field" key={key}>
-                <span>{key}</span>
-                <input type="number" min="0" step="1" value={area[key]} onChange={(event) => updateArea(key, event.target.value)} />
-              </label>
-            ))}
-          </div>
+          <h3>Automatic print area</h3>
+          <p className="helper">The print area is controlled by the selected Moxy template. Use the editor handles above to place your design.</p>
 
 
           <div className="section-divider" />
@@ -367,7 +367,7 @@ export default function Home() {
               <div className="empty-preview">
                 <div className="preview-mark">m<span>.</span></div>
                 <strong>Your mockup appears here</strong>
-                <p>Add your three required images and render to see the result.</p>
+                <p>Upload your design to preview the product mockup.</p>
               </div>
             )}
           </div>
