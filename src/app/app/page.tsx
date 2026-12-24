@@ -20,7 +20,7 @@ export default function AppDashboard() {
         <div className="sidebar-label">ÇALIŞMA ALANI</div>
         <Link className="side-link active" href="/app"><span>⌂</span> Genel bakış</Link>
         <Link className="side-link" href="/studio"><span>✳</span> Mockup stüdyosu</Link>
-        <a className="side-link disabled" aria-disabled="true"><span>▦</span> Ürün kataloğu <small>Yakında</small></a>
+        <Link className="side-link" href="/app/catalog"><span>▦</span> Ürün kataloğu</Link>
         <a className="side-link disabled" aria-disabled="true"><span>◷</span> Projeler <small>Yakında</small></a>
         <div className="sidebar-bottom"><div className="profile-chip">M</div><div><strong>Misafir çalışma alanı</strong><small>Yerel önizleme</small></div></div>
       </aside>
