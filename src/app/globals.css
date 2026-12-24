@@ -98,3 +98,21 @@ body{background-image:radial-gradient(ellipse at 15% 0%,rgba(197,243,107,.055),t
 @media(max-width:1000px){.marketing-hero{gap:20px}.mock-window-body{grid-template-columns:115px 1fr}.category-grid{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:760px){.marketing-shell{padding:0 20px}.marketing-links{display:none}.marketing-hero{grid-template-columns:1fr;padding:58px 0 50px}.hero-art{min-height:390px}.mock-window{transform:none}.tag-top{right:0}.tag-bottom{left:0}.feature-band{grid-template-columns:1fr;gap:22px}.workflow-section{grid-template-columns:1fr;gap:28px;padding:65px 0}.closing-cta{align-items:flex-start;flex-direction:column;padding:28px 22px}.marketing-footer{flex-wrap:wrap;padding:17px 0}.app-shell{grid-template-columns:1fr}.app-sidebar{position:static;height:auto;padding:12px 16px;display:grid;grid-template-columns:1fr auto;align-items:center}.app-sidebar .brand{padding:0}.sidebar-label,.sidebar-bottom{display:none}.side-link{display:none}.app-sidebar:after{content:"MOXY APP";font-size:8px;letter-spacing:1px;color:var(--accent);text-align:right}.app-topbar{padding:0 18px}.dashboard-content{padding:32px 18px}.dash-welcome{align-items:flex-start;flex-direction:column}.dash-stats{gap:7px;margin:28px 0 38px}.stat-card{padding:12px 10px}.stat-card strong{font-size:22px}.stat-card small{font-size:8px}.action-grid{grid-template-columns:1fr}.action-card{min-height:180px}.dash-section-head{align-items:flex-start;flex-direction:column}.section-caption{text-align:left}.category-grid{grid-template-columns:repeat(2,1fr)}.app-footer{padding:15px 18px}}
 @media(max-width:420px){.marketing-nav{height:68px}.nav-cta{font-size:9px;padding:9px 11px}.hero-copy h1{font-size:60px}.hero-actions{align-items:flex-start;flex-direction:column}.hero-proof{flex-wrap:wrap}.mock-window-body{grid-template-columns:90px 1fr}.mock-side{padding:14px 6px;font-size:8px}.mock-stage{padding:12px}.tee-shape{width:150px;height:170px}.floating-tag{font-size:7px}.workflow-steps{grid-template-columns:1fr}.category-grid{grid-template-columns:1fr 1fr}}
+
+.catalog-group{margin-top:34px}
+.catalog-product-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.catalog-product-card{min-width:0;padding:17px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.catalog-product-top{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:8px;letter-spacing:1px}
+.catalog-product-card h3{margin:18px 0 8px;font-size:17px}
+.catalog-status{min-height:34px;color:var(--accent);font-size:10px;line-height:1.5}
+.catalog-variants{display:flex;flex-direction:column;gap:5px;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:10px}
+.catalog-variants strong{color:var(--muted);font-size:8px;letter-spacing:1px;text-transform:uppercase}
+.catalog-variants span,.catalog-note{color:#aeb3bc;line-height:1.55}
+.catalog-note{min-height:54px;font-size:10px}
+.catalog-product-card details{margin-top:12px;color:var(--muted);font-size:10px}
+.catalog-product-card summary{cursor:pointer;color:var(--text)}
+.catalog-product-card details ul{padding-left:16px;overflow-wrap:anywhere}
+.catalog-product-card details li{margin:6px 0}
+.catalog-product-card code{font-size:9px}
+@media(max-width:1100px){.catalog-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.catalog-product-grid{grid-template-columns:1fr}.catalog-product-card{padding:15px}}
