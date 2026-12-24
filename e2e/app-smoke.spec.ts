@@ -37,7 +37,10 @@ test("studio saves and reopens a project in browser-local storage", async ({ pag
   await expect(page.getByRole("status")).toContainText("Project saved in this browser.");
   const projectPicker = page.getByRole("combobox", { name: "Saved projects" });
   await expect(projectPicker.locator("option", { hasText: "Browser persistence check" })).toHaveCount(1);
-  await projectPicker.selectOption({ label: /Browser persistence check/ });
+  const savedOption = projectPicker.locator("option", { hasText: "Browser persistence check" });
+  const savedValue = await savedOption.getAttribute("value");
+  expect(savedValue).toBeTruthy();
+  await projectPicker.selectOption(savedValue!);
   await page.getByRole("button", { name: "Reopen project" }).click();
   await expect(page.getByRole("status")).toContainText("Project reopened.");
   await expect(page.getByRole("textbox", { name: "Project name" })).toHaveValue("Browser persistence check");
