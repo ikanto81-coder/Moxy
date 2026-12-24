@@ -83,3 +83,58 @@ test("render API produces a real PNG mockup from uploaded images", async ({ requ
   expect(metadata.height).toBe(8);
   expect(metadata.format).toBe("png");
 });
+
+test("render API exports PNG, JPEG and WebP with matching response headers", async ({ request }) => {
+  const sharp = (await import("sharp")).default;
+  const base = await sharp({ create: { width: 12, height: 10, channels: 3, background: "#777777" } }).png().toBuffer();
+  const artwork = await sharp({ create: { width: 6, height: 4, channels: 4, background: { r: 220, g: 30, b: 60, alpha: 1 } } }).png().toBuffer();
+  const mask = await sharp({ create: { width: 6, height: 4, channels: 4, background: { r: 255, g: 255, b: 255, alpha: 1 } } }).png().toBuffer();
+
+  for (const format of ["png", "jpeg", "webp"] as const) {
+    const response = await request.post("/api/mockup/render", {
+      multipart: {
+        base: { name: "base.png", mimeType: "image/png", buffer: base },
+        artwork: { name: "artwork.png", mimeType: "image/png", buffer: artwork },
+        mask: { name: "mask.png", mimeType: "image/png", buffer: mask },
+        area: JSON.stringify({ left: 3, top: 3, width: 6, height: 4 }),
+        format,
+        quality: "90",
+      },
+    });
+    expect(response.status(), format).toBe(200);
+    expect(response.headers()["content-type"]).toBe(format === "jpeg" ? "image/jpeg" : `image/${format}`);
+    const metadata = await sharp(Buffer.from(await response.body())).metadata();
+    expect(metadata.format).toBe(format);
+    expect(metadata.width).toBe(12);
+    expect(metadata.height).toBe(10);
+  }
+});
+
+test("render API rejects invalid images and out-of-bounds print areas", async ({ request }) => {
+  const sharp = (await import("sharp")).default;
+  const base = await sharp({ create: { width: 12, height: 10, channels: 3, background: "#777777" } }).png().toBuffer();
+  const artwork = await sharp({ create: { width: 6, height: 4, channels: 4, background: "#e43b2f" } }).png().toBuffer();
+  const mask = await sharp({ create: { width: 6, height: 4, channels: 4, background: "#ffffff" } }).png().toBuffer();
+
+  const invalidImage = await request.post("/api/mockup/render", {
+    multipart: {
+      base: { name: "base.txt", mimeType: "text/plain", buffer: Buffer.from("not an image") },
+      artwork: { name: "artwork.png", mimeType: "image/png", buffer: artwork },
+      mask: { name: "mask.png", mimeType: "image/png", buffer: mask },
+      area: JSON.stringify({ left: 3, top: 3, width: 6, height: 4 }),
+    },
+  });
+  expect(invalidImage.status()).toBe(400);
+  await expect(invalidImage.json()).resolves.toMatchObject({ error: expect.stringContaining("base") });
+
+  const invalidArea = await request.post("/api/mockup/render", {
+    multipart: {
+      base: { name: "base.png", mimeType: "image/png", buffer: base },
+      artwork: { name: "artwork.png", mimeType: "image/png", buffer: artwork },
+      mask: { name: "mask.png", mimeType: "image/png", buffer: mask },
+      area: JSON.stringify({ left: 10, top: 8, width: 6, height: 4 }),
+    },
+  });
+  expect(invalidArea.status()).toBe(400);
+  await expect(invalidArea.json()).resolves.toMatchObject({ error: expect.any(String) });
+});
