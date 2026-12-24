@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { listStoredProjects, loadStoredProject, saveStoredProject } from "@/lib/project-storage";
 
 type ImageKey = "base" | "artwork" | "mask" | "displacement" | "lighting";
 type AreaKey = "left" | "top" | "width" | "height";
@@ -39,6 +40,65 @@ export default function Home() {
   const [resultName, setResultName] = useState("");
   const [templateBusy, setTemplateBusy] = useState(false);
   const [templateStatus, setTemplateStatus] = useState("");
+  const [projectName, setProjectName] = useState("Untitled project");
+  const [savedProjects, setSavedProjects] = useState<{ id: string; name: string; updatedAt: number }[]>([]);
+  const [selectedProjectId, setSelectedProjectId] = useState("");
+  const [projectStatus, setProjectStatus] = useState("");
+
+  async function refreshSavedProjects() {
+    try { setSavedProjects(await listStoredProjects()); }
+    catch { setProjectStatus("Local project storage is unavailable in this browser."); }
+  }
+
+  useEffect(() => { void refreshSavedProjects(); }, []);
+
+  async function saveProject() {
+    setProjectStatus("");
+    try {
+      const storedFiles = Object.fromEntries(
+        Object.entries(files).filter((entry): entry is [string, File] => Boolean(entry[1]))
+          .map(([key, file]) => [key, { blob: file, name: file.name, type: file.type }]),
+      );
+      const id = crypto.randomUUID();
+      await saveStoredProject({
+        id, name: projectName.trim() || "Untitled project", updatedAt: Date.now(),
+        productKind, area, format, quality, lightingOpacity, canvasDepth, canvasShadow,
+        perspectiveJson, files: storedFiles,
+      });
+      setSelectedProjectId(id);
+      setProjectStatus("Project saved in this browser.");
+      await refreshSavedProjects();
+    } catch (cause) {
+      setProjectStatus(cause instanceof Error ? cause.message : "Could not save project.");
+    }
+  }
+
+  async function reopenProject() {
+    if (!selectedProjectId) return;
+    setProjectStatus("");
+    try {
+      const project = await loadStoredProject(selectedProjectId);
+      if (!project) throw new Error("Saved project was not found.");
+      const restoredFiles = Object.fromEntries(
+        Object.entries(project.files).filter((entry) => Boolean(entry[1]))
+          .map(([key, item]) => [key, new File([item!.blob], item!.name, { type: item!.type })]),
+      ) as Partial<Record<ImageKey, File>>;
+      setProjectName(project.name);
+      setFiles(restoredFiles);
+      setProductKind(project.productKind);
+      setArea(project.area);
+      setFormat(project.format);
+      setQuality(project.quality);
+      setLightingOpacity(project.lightingOpacity);
+      setCanvasDepth(project.canvasDepth);
+      setCanvasShadow(project.canvasShadow);
+      setPerspectiveJson(project.perspectiveJson);
+      setPreviewUrl((current) => { if (current) URL.revokeObjectURL(current); return null; });
+      setProjectStatus("Project reopened. Render again to refresh its preview.");
+    } catch (cause) {
+      setProjectStatus(cause instanceof Error ? cause.message : "Could not reopen project.");
+    }
+  }
 
   useEffect(() => {
     if (!previewUrl) return;
@@ -186,6 +246,18 @@ export default function Home() {
               </select>
             </label>
             <p className="helper">{productKinds.find((kind) => kind.value === productKind)?.guidance}</p>
+          </div>
+
+          <div className="catalog-template-loader project-storage-panel">
+            <div><strong>Local projects</strong><small>Saved privately in this browser on this device.</small></div>
+            <input aria-label="Project name" value={projectName} onChange={(event) => setProjectName(event.target.value)} placeholder="Project name" />
+            <button type="button" onClick={saveProject}>Save project</button>
+            <select aria-label="Saved projects" value={selectedProjectId} onChange={(event) => setSelectedProjectId(event.target.value)}>
+              <option value="">Choose a saved project</option>
+              {savedProjects.map((project) => <option key={project.id} value={project.id}>{project.name} · {new Date(project.updatedAt).toLocaleString()}</option>)}
+            </select>
+            <button type="button" onClick={reopenProject} disabled={!selectedProjectId}>Reopen project</button>
+            {projectStatus && <p role="status">{projectStatus}</p>}
           </div>
 
           <div className="catalog-template-loader">
