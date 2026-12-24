@@ -2,7 +2,7 @@ name: Moxy Engine Checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/artwork-placement-editor]
   pull_request:
     branches: [main]
 
