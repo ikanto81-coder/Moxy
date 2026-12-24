@@ -1,5 +1,17 @@
 import { expect, test } from "@playwright/test";
 
+test("health endpoint reports service liveness without claiming product readiness", async ({ request }) => {
+  const response = await request.get("/api/health");
+  expect(response.status()).toBe(200);
+  expect(response.headers()["cache-control"]).toContain("no-store");
+  await expect(response.json()).resolves.toMatchObject({
+    service: "moxy",
+    status: "ok",
+    runtime: "nodejs",
+    renderer: "sharp",
+  });
+});
+
 test("public landing, dashboard, catalog and studio routes render", async ({ page }) => {
   for (const route of ["/", "/app", "/app/catalog", "/studio"]) {
     const response = await page.goto(route);
