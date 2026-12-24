@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { listStoredProjects, loadStoredProject, saveStoredProject } from "@/lib/project-storage";
+import { deleteStoredProject, listStoredProjects, loadStoredProject, saveStoredProject } from "@/lib/project-storage";
 
 type ImageKey = "base" | "artwork" | "mask" | "displacement" | "lighting";
 type AreaKey = "left" | "top" | "width" | "height";
@@ -59,7 +59,7 @@ export default function Home() {
         Object.entries(files).filter((entry): entry is [string, File] => Boolean(entry[1]))
           .map(([key, file]) => [key, { blob: file, name: file.name, type: file.type }]),
       );
-      const id = crypto.randomUUID();
+      const id = selectedProjectId || crypto.randomUUID();
       await saveStoredProject({
         id, name: projectName.trim() || "Untitled project", updatedAt: Date.now(),
         productKind, area, format, quality, lightingOpacity, canvasDepth, canvasShadow,
@@ -70,6 +70,19 @@ export default function Home() {
       await refreshSavedProjects();
     } catch (cause) {
       setProjectStatus(cause instanceof Error ? cause.message : "Could not save project.");
+    }
+  }
+
+  async function deleteProject() {
+    if (!selectedProjectId) return;
+    setProjectStatus("");
+    try {
+      await deleteStoredProject(selectedProjectId);
+      setSelectedProjectId("");
+      setProjectStatus("Project deleted from this browser.");
+      await refreshSavedProjects();
+    } catch (cause) {
+      setProjectStatus(cause instanceof Error ? cause.message : "Could not delete project.");
     }
   }
 
@@ -257,6 +270,7 @@ export default function Home() {
               {savedProjects.map((project) => <option key={project.id} value={project.id}>{project.name} · {new Date(project.updatedAt).toLocaleString()}</option>)}
             </select>
             <button type="button" onClick={reopenProject} disabled={!selectedProjectId}>Reopen project</button>
+            <button type="button" onClick={deleteProject} disabled={!selectedProjectId}>Delete project</button>
             {projectStatus && <p role="status">{projectStatus}</p>}
           </div>
 
