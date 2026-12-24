@@ -138,3 +138,23 @@ test("render API rejects invalid images and out-of-bounds print areas", async ({
   expect(invalidArea.status()).toBe(400);
   await expect(invalidArea.json()).resolves.toMatchObject({ error: expect.any(String) });
 });
+
+test("studio updates and deletes a saved browser project", async ({ page }) => {
+  await page.goto("/studio");
+  await page.getByRole("textbox", { name: "Project name" }).fill("Project lifecycle check");
+  await page.getByRole("button", { name: "Save project" }).click();
+  await expect(page.getByRole("status")).toContainText("Project saved in this browser.");
+  const picker = page.getByRole("combobox", { name: "Saved projects" });
+  const option = picker.locator("option", { hasText: "Project lifecycle check" });
+  await expect(option).toHaveCount(1);
+  const id = await option.getAttribute("value");
+  expect(id).toBeTruthy();
+  await picker.selectOption(id!);
+  await page.getByRole("textbox", { name: "Project name" }).fill("Updated project name");
+  await page.getByRole("button", { name: "Save project" }).click();
+  await expect(picker.locator("option", { hasText: "Updated project name" })).toHaveCount(1);
+  await expect(picker.locator("option", { hasText: "Project lifecycle check" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Delete project" }).click();
+  await expect(page.getByRole("status")).toContainText("Project deleted from this browser.");
+  await expect(picker.locator("option", { hasText: "Updated project name" })).toHaveCount(0);
+});
