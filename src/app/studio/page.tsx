@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import ArtworkPlacementEditor from "@/components/ArtworkPlacementEditor";
 import { deleteStoredProject, listStoredProjects, loadStoredProject, saveStoredProject } from "@/lib/project-storage";
+import { mockupCatalog } from "@/core/mockup/catalog";
 
 type ImageKey = "base" | "artwork" | "mask" | "displacement" | "lighting";
 type AreaKey = "left" | "top" | "width" | "height";
@@ -22,6 +23,12 @@ const imageFields: { key: ImageKey; title: string; required: boolean; hint: stri
 export default function Home() {
   const [files, setFiles] = useState<Partial<Record<ImageKey, File>>>({});
   const [productKind] = useState<ProductKind>("apparel");
+  const [selectedProductId, setSelectedProductId] = useState("tshirt-classic");
+  const [selectedSize, setSelectedSize] = useState("M");
+  const [selectedColor, setSelectedColor] = useState("source");
+  const [selectedSurface, setSelectedSurface] = useState("front");
+  const selectedProduct = mockupCatalog.find((product) => product.id === selectedProductId) ?? mockupCatalog[0];
+  const studioReadyProducts = mockupCatalog.filter((product) => product.id === "tshirt-classic");
   const [area, setArea] = useState<Record<AreaKey, string>>({
     left: "0", top: "0", width: "600", height: "600",
   });
@@ -62,7 +69,8 @@ export default function Home() {
       const id = selectedProjectId || crypto.randomUUID();
       await saveStoredProject({
         id, name: projectName.trim() || "Untitled project", updatedAt: Date.now(),
-        productKind, area, format, quality, lightingOpacity, canvasDepth, canvasShadow,
+        productKind, productId: selectedProductId, size: selectedSize, color: selectedColor, surface: selectedSurface,
+        area, format, quality, lightingOpacity, canvasDepth, canvasShadow,
         perspectiveJson, placement, files: storedFiles,
       });
       setSelectedProjectId(id);
@@ -97,6 +105,10 @@ export default function Home() {
           .map(([key, item]) => [key, new File([item!.blob], item!.name, { type: item!.type })]),
       ) as Partial<Record<ImageKey, File>>;
       setProjectName(project.name);
+      setSelectedProductId(project.productId ?? "tshirt-classic");
+      setSelectedSize(project.size ?? "M");
+      setSelectedColor(project.color ?? "source");
+      setSelectedSurface(project.surface ?? "front");
       setFiles((current) => ({ ...current, ...restoredFiles }));
       setArea(project.area);
       setFormat(project.format);
@@ -264,12 +276,16 @@ export default function Home() {
             <span className="step-count">1 UPLOAD</span>
           </div>
 
-          <div className="product-kind-field">
-            <label className="number-field">
-              <span>Product category</span>
-              <select value="apparel" disabled aria-label="Available product template"><option value="apparel">Classic T-Shirt · Front</option></select>
-            </label>
-            <p className="helper">The connected catalog template is Classic T-Shirt · Front. Other product types stay unavailable until their print areas are verified.</p>
+          <div className="product-kind-field product-selection-panel">
+            <div className="eyebrow">PRODUCT CONFIGURATION</div>
+            <div className="export-grid">
+              <label className="number-field"><span>Product category</span><select value="apparel" disabled aria-label="Product category"><option value="apparel">Giyim</option><option disabled>Bardak & termos · yakında</option><option disabled>Çanta · yakında</option><option disabled>Duvar dekoru · yakında</option></select></label>
+              <label className="number-field"><span>Product model</span><select value={selectedProductId} onChange={(event) => setSelectedProductId(event.target.value)} aria-label="Product model">{mockupCatalog.map((product) => <option key={product.id} value={product.id} disabled={!studioReadyProducts.some((ready) => ready.id === product.id)}>{product.name}{product.id !== "tshirt-classic" ? " · Hazırlanıyor" : ""}</option>)}</select></label>
+              <label className="number-field"><span>Size</span><select value={selectedSize} onChange={(event) => setSelectedSize(event.target.value)}>{selectedProduct.variants.map((variant) => <option key={variant} value={variant}>{variant}</option>)}</select></label>
+              <label className="number-field"><span>Color</span><select value={selectedColor} disabled aria-label="Product color"><option value="source">Kaynak görsel rengi</option></select></label>
+              <label className="number-field"><span>Print surface</span><select value={selectedSurface} disabled aria-label="Print surface"><option value="front">Ön yüz · mevcut</option><option value="back" disabled>Arka yüz · kalibrasyon bekliyor</option></select></label>
+            </div>
+            <p className="helper">Şu anda yalnızca Classic T-Shirt ön yüzü doğrulanmamış erken erişim şablonu olarak bağlıdır. Beden proje ayarı olarak saklanır; renk değiştirme ve arka yüz baskısı, uygun ürün görselleri ve baskı maskeleri eklenene kadar kapalıdır.</p>
           </div>
 
           <div className="catalog-template-loader project-storage-panel">
