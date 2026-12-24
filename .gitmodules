@@ -1,0 +1,3 @@
+[submodule "public/vendor/openmerch"]
+	path = public/vendor/openmerch
+	url = https://github.com/osmaar/openmerch-engine.git
