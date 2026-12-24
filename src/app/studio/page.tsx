@@ -243,6 +243,11 @@ export default function Home() {
     <main className="studio-shell">
       <header className="topbar">
         <a className="brand" href="/">moxy<span>.</span></a>
+        <nav className="studio-navigation" aria-label="Çalışma alanı gezinme">
+          <a href="/app">Genel bakış</a>
+          <a href="/app/catalog">Ürün kataloğu</a>
+          <a className="studio-navigation-active" href="/studio">Stüdyo</a>
+        </nav>
         <div className="topbar-right"><span className="live-dot" /> LOCAL RENDER STUDIO <span className="version">V1</span></div>
       </header>
 
