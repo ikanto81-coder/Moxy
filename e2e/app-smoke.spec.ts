@@ -45,7 +45,7 @@ test("studio saves and reopens a project in browser-local storage", async ({ pag
   await page.goto("/studio");
   await page.getByRole("textbox", { name: "Project name" }).fill("Browser persistence check");
   await page.getByRole("button", { name: "Save project" }).click();
-  await expect(page.getByRole("status")).toContainText("Project saved in this browser.");
+  await expect(page.getByText("Project saved in this browser.")).toBeVisible();
   const projectPicker = page.getByRole("combobox", { name: "Saved projects" });
   await expect(projectPicker.locator("option", { hasText: "Browser persistence check" })).toHaveCount(1);
   const savedOption = projectPicker.locator("option", { hasText: "Browser persistence check" });
@@ -53,7 +53,7 @@ test("studio saves and reopens a project in browser-local storage", async ({ pag
   expect(savedValue).toBeTruthy();
   await projectPicker.selectOption(savedValue!);
   await page.getByRole("button", { name: "Reopen project" }).click();
-  await expect(page.getByRole("status")).toContainText("Project reopened.");
+  await expect(page.getByText("Project reopened. Render again to refresh its preview.")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Project name" })).toHaveValue("Browser persistence check");
 });
 
@@ -154,7 +154,7 @@ test("studio updates and deletes a saved browser project", async ({ page }) => {
   await page.goto("/studio");
   await page.getByRole("textbox", { name: "Project name" }).fill("Project lifecycle check");
   await page.getByRole("button", { name: "Save project" }).click();
-  await expect(page.getByRole("status")).toContainText("Project saved in this browser.");
+  await expect(page.getByText("Project saved in this browser.")).toBeVisible();
   const picker = page.getByRole("combobox", { name: "Saved projects" });
   const option = picker.locator("option", { hasText: "Project lifecycle check" });
   await expect(option).toHaveCount(1);
@@ -166,7 +166,7 @@ test("studio updates and deletes a saved browser project", async ({ page }) => {
   await expect(picker.locator("option", { hasText: "Updated project name" })).toHaveCount(1);
   await expect(picker.locator("option", { hasText: "Project lifecycle check" })).toHaveCount(0);
   await page.getByRole("button", { name: "Delete project" }).click();
-  await expect(page.getByRole("status")).toContainText("Project deleted from this browser.");
+  await expect(page.getByText("Project deleted from this browser.")).toBeVisible();
   await expect(picker.locator("option", { hasText: "Updated project name" })).toHaveCount(0);
 });
 
@@ -186,7 +186,7 @@ test("artwork placement controls render and survive project reopen", async ({ pa
 
   await page.getByRole("textbox", { name: "Project name" }).fill("Placement persistence check");
   await page.getByRole("button", { name: "Save project" }).click();
-  await expect(page.getByRole("status")).toContainText("Project saved in this browser.");
+  await expect(page.getByText("Project saved in this browser.")).toBeVisible();
   const picker = page.getByRole("combobox", { name: "Saved projects" });
   const option = picker.locator("option", { hasText: "Placement persistence check" });
   await expect(option).toHaveCount(1);
