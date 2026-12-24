@@ -18,7 +18,10 @@ body{background-image:radial-gradient(ellipse at 15% 0%,rgba(197,243,107,.055),t
 .panel-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}
 .panel-heading h2{font-size:21px;letter-spacing:-.6px;margin:7px 0 0}
 .step-count{font-size:8px;letter-spacing:1.3px;color:var(--muted);border:1px solid var(--line);padding:6px 8px;border-radius:3px;white-space:nowrap}
-.product-kind-field{margin-bottom:18px;padding:13px;border:1px solid var(--line);border-radius:5px;background:var(--panel-soft)}\n.product-kind-field .number-field select{height:42px}\n.product-kind-field .helper{margin:10px 0 0}\n.upload-list{display:flex;flex-direction:column;gap:8px}
+.product-kind-field{margin-bottom:18px;padding:13px;border:1px solid var(--line);border-radius:5px;background:var(--panel-soft)}
+.product-kind-field .number-field select{height:42px}
+.product-kind-field .helper{margin:10px 0 0}
+.upload-list{display:flex;flex-direction:column;gap:8px}
 .upload-field{display:flex;align-items:center;gap:12px;min-height:70px;padding:12px 13px;border:1px solid var(--line);background:var(--panel-soft);border-radius:5px;cursor:pointer;transition:border-color .15s}
 .upload-field:hover{border-color:#66734a}
 .upload-index{font-size:10px;color:var(--accent);font-weight:700}
