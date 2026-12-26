@@ -1,11 +1,47 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import ArtworkPlacementEditor from "@/components/ArtworkPlacementEditor";
 import { deleteStoredProject, listStoredProjects, loadStoredProject, saveStoredProject } from "@/lib/project-storage";
+import { mockupCatalog } from "@/core/mockup/catalog";
 
 type ImageKey = "base" | "artwork" | "mask" | "displacement" | "lighting";
 type AreaKey = "left" | "top" | "width" | "height";
 type ProductKind = "apparel" | "drinkware" | "bags" | "wall-art";
+
+
+const PRODUCT_COLORS: Record<string, [number, number, number]> = {
+  source: [255, 255, 255], black: [28, 29, 32], navy: [28, 48, 82],
+  red: [174, 42, 48], forest: [45, 91, 67], grey: [128, 132, 138],
+};
+
+async function recolorProductImage(source: File, color: string): Promise<File> {
+  if (color === "source") return source;
+  const bitmap = await createImageBitmap(source);
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) throw new Error("Canvas is unavailable.");
+    context.drawImage(bitmap, 0, 0);
+    const image = context.getImageData(0, 0, canvas.width, canvas.height);
+    const [red, green, blue] = PRODUCT_COLORS[color] ?? PRODUCT_COLORS.source;
+    for (let i = 0; i < image.data.length; i += 4) {
+      if (image.data[i + 3] === 0) continue;
+      const luminance = (image.data[i] * 0.2126 + image.data[i + 1] * 0.7152 + image.data[i + 2] * 0.0722) / 255;
+      const shade = 0.28 + luminance * 0.9;
+      image.data[i] = Math.min(255, red * shade);
+      image.data[i + 1] = Math.min(255, green * shade);
+      image.data[i + 2] = Math.min(255, blue * shade);
+    }
+    context.putImageData(image, 0, 0);
+    const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error("Could not encode recolored product.")), "image/png"));
+    return new File([blob], `classic-tshirt-${color}.png`, { type: "image/png" });
+  } finally {
+    bitmap.close();
+  }
+}
 
 const productKinds: { value: ProductKind; label: string; guidance: string }[] = [
   { value: "apparel", label: "T-shirt / Apparel", guidance: "Manual 2D compositing only. Upload and align your own garment photo, print mask and optional fabric maps; this is not a calibrated garment template." },
@@ -15,16 +51,20 @@ const productKinds: { value: ProductKind; label: string; guidance: string }[] = 
 ];
 
 const imageFields: { key: ImageKey; title: string; required: boolean; hint: string }[] = [
-  { key: "base", title: "Product photo", required: true, hint: "The full product photograph." },
-  { key: "artwork", title: "Print artwork", required: true, hint: "Transparent PNG artwork gives the cleanest result." },
-  { key: "mask", title: "Print-area mask", required: true, hint: "White reveals the artwork; black hides it. Use the print area's dimensions." },
-  { key: "displacement", title: "Surface displacement map", required: false, hint: "Optional RGB map: red and green channels bend the artwork." },
-  { key: "lighting", title: "Lighting map", required: false, hint: "Optional highlights and shadows, blended into the print area. For canvas, this restores natural surface depth." },
+  { key: "artwork", title: "Your design", required: true, hint: "Upload PNG, JPEG or WebP. Product photo and print mask load from Moxy catalog." },
 ];
 
 export default function Home() {
   const [files, setFiles] = useState<Partial<Record<ImageKey, File>>>({});
-  const [productKind, setProductKind] = useState<ProductKind>("apparel");
+  const [productKind] = useState<ProductKind>("apparel");
+  const [selectedProductId, setSelectedProductId] = useState("tshirt-classic");
+  const [selectedSize, setSelectedSize] = useState("M");
+  const [selectedColor, setSelectedColor] = useState("source");
+  const [originalBase, setOriginalBase] = useState<File | null>(null);
+  const [basePreviewUrl, setBasePreviewUrl] = useState<string | null>(null);
+  const [selectedSurface, setSelectedSurface] = useState("front");
+  const selectedProduct = mockupCatalog.find((product) => product.id === selectedProductId) ?? mockupCatalog[0];
+  const studioReadyProducts = mockupCatalog.filter((product) => product.id === "tshirt-classic");
   const [area, setArea] = useState<Record<AreaKey, string>>({
     left: "0", top: "0", width: "600", height: "600",
   });
@@ -44,26 +84,45 @@ export default function Home() {
   const [savedProjects, setSavedProjects] = useState<{ id: string; name: string; updatedAt: number }[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState("");
   const [projectStatus, setProjectStatus] = useState("");
+  const [placement, setPlacement] = useState({ x: 0.5, y: 0.5, scaleX: 0.82, scaleY: 0.82, rotation: 0 });
+  const [artworkPreviewUrl, setArtworkPreviewUrl] = useState<string | null>(null);
 
   async function refreshSavedProjects() {
     try { setSavedProjects(await listStoredProjects()); }
     catch { setProjectStatus("Local project storage is unavailable in this browser."); }
   }
 
-  useEffect(() => { void refreshSavedProjects(); }, []);
+  useEffect(() => { void refreshSavedProjects(); void loadCatalogTemplate(); }, []);
+
+  useEffect(() => {
+    if (!files.base) { setBasePreviewUrl(null); return; }
+    const url = URL.createObjectURL(files.base);
+    setBasePreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [files.base]);
+
+  useEffect(() => {
+    if (!originalBase) return;
+    let cancelled = false;
+    void recolorProductImage(originalBase, selectedColor).then((colored) => {
+      if (!cancelled) setFiles((current) => ({ ...current, base: colored }));
+    }).catch(() => { if (!cancelled) setError("Product color could not be applied to the preview."); });
+    return () => { cancelled = true; };
+  }, [originalBase, selectedColor]);
 
   async function saveProject() {
     setProjectStatus("");
     try {
       const storedFiles = Object.fromEntries(
-        Object.entries(files).filter((entry): entry is [string, File] => Boolean(entry[1]))
+        Object.entries(files).filter((entry): entry is [string, File] => entry[0] === "artwork" && Boolean(entry[1]))
           .map(([key, file]) => [key, { blob: file, name: file.name, type: file.type }]),
       );
       const id = selectedProjectId || crypto.randomUUID();
       await saveStoredProject({
         id, name: projectName.trim() || "Untitled project", updatedAt: Date.now(),
-        productKind, area, format, quality, lightingOpacity, canvasDepth, canvasShadow,
-        perspectiveJson, files: storedFiles,
+        productKind, productId: selectedProductId, size: selectedSize, color: selectedColor, surface: selectedSurface,
+        area, format, quality, lightingOpacity, canvasDepth, canvasShadow,
+        perspectiveJson, placement, files: storedFiles,
       });
       setSelectedProjectId(id);
       setProjectStatus("Project saved in this browser.");
@@ -97,8 +156,11 @@ export default function Home() {
           .map(([key, item]) => [key, new File([item!.blob], item!.name, { type: item!.type })]),
       ) as Partial<Record<ImageKey, File>>;
       setProjectName(project.name);
-      setFiles(restoredFiles);
-      setProductKind(project.productKind);
+      setSelectedProductId(project.productId ?? "tshirt-classic");
+      setSelectedSize(project.size ?? "M");
+      setSelectedColor(project.color ?? "source");
+      setSelectedSurface(project.surface ?? "front");
+      setFiles((current) => ({ ...current, ...restoredFiles }));
       setArea(project.area);
       setFormat(project.format);
       setQuality(project.quality);
@@ -106,12 +168,21 @@ export default function Home() {
       setCanvasDepth(project.canvasDepth);
       setCanvasShadow(project.canvasShadow);
       setPerspectiveJson(project.perspectiveJson);
+      setPlacement(project.placement ?? { x: 0.5, y: 0.5, scaleX: 0.82, scaleY: 0.82, rotation: 0 });
       setPreviewUrl((current) => { if (current) URL.revokeObjectURL(current); return null; });
       setProjectStatus("Project reopened. Render again to refresh its preview.");
     } catch (cause) {
       setProjectStatus(cause instanceof Error ? cause.message : "Could not reopen project.");
     }
   }
+
+  useEffect(() => {
+    const artwork = files.artwork;
+    if (!artwork) { setArtworkPreviewUrl(null); return; }
+    const url = URL.createObjectURL(artwork);
+    setArtworkPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [files.artwork]);
 
   useEffect(() => {
     if (!previewUrl) return;
@@ -143,7 +214,6 @@ export default function Home() {
         width: String(payload.area.width),
         height: String(payload.area.height),
       });
-      setProductKind("apparel");
       setTemplateStatus(payload.calibration);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Catalog template could not be loaded.");
@@ -176,7 +246,7 @@ export default function Home() {
     event.preventDefault();
     setError("");
     if (!files.base || !files.artwork || !files.mask) {
-      setError("Add the product photo, artwork and print-area mask first.");
+      setError("Moxy product template is still loading. Please try again in a moment.");
       return;
     }
 
@@ -201,6 +271,7 @@ export default function Home() {
     body.append("format", format);
     body.append("quality", quality);
     body.append("lightingOpacity", lightingOpacity);
+    body.append("placement", JSON.stringify(placement));
     if (perspectiveJson.trim()) {
       try { JSON.parse(perspectiveJson); body.append("perspective", perspectiveJson); }
       catch { setError("Perspective must be valid JSON with normalized TL, TR, BR and BL corners."); return; }
@@ -235,30 +306,37 @@ export default function Home() {
     <main className="studio-shell">
       <header className="topbar">
         <a className="brand" href="/">moxy<span>.</span></a>
+        <nav className="studio-navigation" aria-label="Çalışma alanı gezinme">
+          <a href="/app">Genel bakış</a>
+          <a href="/app/catalog">Ürün kataloğu</a>
+          <a className="studio-navigation-active" href="/studio">Stüdyo</a>
+        </nav>
         <div className="topbar-right"><span className="live-dot" /> LOCAL RENDER STUDIO <span className="version">V1</span></div>
       </header>
 
       <section className="intro">
         <div className="eyebrow">PRODUCT VISUAL WORKSPACE</div>
         <h1>Make every product<br /><em>look real.</em></h1>
-        <p>Upload a product photo, your artwork and a print-area mask. Moxy composites them into a downloadable mockup. Files are processed for this render and are not saved.</p>
+        <p>Choose a product template, upload your design and position it on the print area. Product photos and print masks are supplied by Moxy.</p>
       </section>
 
       <div className="studio-grid">
         <form className="control-panel" onSubmit={handleRender}>
           <div className="panel-heading">
             <div><div className="eyebrow">01 / INPUTS</div><h2>Build your mockup</h2></div>
-            <span className="step-count">3 REQUIRED</span>
+            <span className="step-count">1 UPLOAD</span>
           </div>
 
-          <div className="product-kind-field">
-            <label className="number-field">
-              <span>Product category</span>
-              <select value={productKind} onChange={(event) => setProductKind(event.target.value as ProductKind)}>
-                {productKinds.map((kind) => <option key={kind.value} value={kind.value}>{kind.label}</option>)}
-              </select>
-            </label>
-            <p className="helper">{productKinds.find((kind) => kind.value === productKind)?.guidance}</p>
+          <div className="product-kind-field product-selection-panel">
+            <div className="eyebrow">PRODUCT CONFIGURATION</div>
+            <div className="export-grid">
+              <label className="number-field"><span>Product category</span><select value="apparel" disabled aria-label="Product category"><option value="apparel">Giyim</option><option disabled>Bardak & termos · yakında</option><option disabled>Çanta · yakında</option><option disabled>Duvar dekoru · yakında</option></select></label>
+              <label className="number-field"><span>Product model</span><select value={selectedProductId} onChange={(event) => setSelectedProductId(event.target.value)} aria-label="Product model">{mockupCatalog.map((product) => <option key={product.id} value={product.id} disabled={!studioReadyProducts.some((ready) => ready.id === product.id)}>{product.name}{product.id !== "tshirt-classic" ? " · Hazırlanıyor" : ""}</option>)}</select></label>
+              <label className="number-field"><span>Size</span><select value={selectedSize} onChange={(event) => setSelectedSize(event.target.value)}>{selectedProduct.variants.map((variant) => <option key={variant} value={variant}>{variant}</option>)}</select></label>
+              <label className="number-field"><span>Color</span><select value={selectedColor} onChange={(event) => setSelectedColor(event.target.value)} aria-label="Product color"><option value="source">Original</option><option value="black">Black</option><option value="navy">Navy</option><option value="red">Red</option><option value="forest">Forest green</option><option value="grey">Grey</option></select></label>
+              <label className="number-field"><span>Print surface</span><select value={selectedSurface} disabled aria-label="Print surface"><option value="front">Ön yüz · mevcut</option><option value="back" disabled>Arka yüz · kalibrasyon bekliyor</option></select></label>
+            </div>
+            <p className="helper">Şu anda yalnızca Classic T-Shirt ön yüzü doğrulanmamış erken erişim şablonu olarak bağlıdır. Beden proje ayarı olarak saklanır; renk değiştirme ve arka yüz baskısı, uygun ürün görselleri ve baskı maskeleri eklenene kadar kapalıdır.</p>
           </div>
 
           <div className="catalog-template-loader project-storage-panel">
@@ -275,11 +353,8 @@ export default function Home() {
           </div>
 
           <div className="catalog-template-loader">
-            <div><strong>Start from product catalog</strong><small>Classic T-Shirt · Front · OpenMerch source</small></div>
-            <button type="button" onClick={loadCatalogTemplate} disabled={templateBusy}>
-              {templateBusy ? "Loading…" : "Load product template"}
-            </button>
-            {templateStatus && <p role="status">{templateStatus}</p>}
+            <div><strong>Moxy product template</strong><small>Classic T-Shirt · Front · OpenMerch source</small></div>
+            <span role="status">{templateBusy ? "Loading product assets…" : templateStatus || "Product photo and print mask are managed by Moxy."}</span>
           </div>
 
           <div className="upload-list">
@@ -301,18 +376,12 @@ export default function Home() {
             ))}
           </div>
 
+          {artworkPreviewUrl && basePreviewUrl && <ArtworkPlacementEditor artworkUrl={artworkPreviewUrl} productUrl={basePreviewUrl} printArea={{ left: Number(area.left), top: Number(area.top), width: Number(area.width), height: Number(area.height) }} onPlacementChange={setPlacement} />}
+
           <div className="section-divider" />
           <div className="eyebrow">02 / PRINT PLACEMENT</div>
-          <h3>Position on product photo</h3>
-          <p className="helper">Enter the print area's pixel coordinates on the full product photo. The mask, displacement and lighting maps are resized to this area.</p>
-          <div className="area-grid">
-            {(["left", "top", "width", "height"] as AreaKey[]).map((key) => (
-              <label className="number-field" key={key}>
-                <span>{key}</span>
-                <input type="number" min="0" step="1" value={area[key]} onChange={(event) => updateArea(key, event.target.value)} />
-              </label>
-            ))}
-          </div>
+          <h3>Automatic print area</h3>
+          <p className="helper">The print area is controlled by the selected Moxy template. Use the editor handles above to place your design.</p>
 
 
           <div className="section-divider" />
@@ -367,7 +436,7 @@ export default function Home() {
               <div className="empty-preview">
                 <div className="preview-mark">m<span>.</span></div>
                 <strong>Your mockup appears here</strong>
-                <p>Add your three required images and render to see the result.</p>
+                <p>Upload your design to preview the product mockup.</p>
               </div>
             )}
           </div>

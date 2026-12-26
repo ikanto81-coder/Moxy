@@ -110,6 +110,7 @@ export async function POST(request: NextRequest) {
       throw new Error("lightingBlend is not supported.");
     }
 
+    const placement = parseJsonField<{ x: number; y: number; scaleX: number; scaleY: number; rotation: number }>(form.get("placement"), "placement");
     const quality = readNumber(form, "quality", 92);
     if (quality !== undefined && (quality < 1 || quality > 100)) {
       throw new Error("quality must be between 1 and 100.");
@@ -151,7 +152,7 @@ export async function POST(request: NextRequest) {
         canvasShadow,
       },
       artwork!,
-      { format: format as "png" | "jpeg" | "webp", quality },
+      { format: format as "png" | "jpeg" | "webp", quality, placement },
     );
 
     const mime = format === "jpeg" ? "image/jpeg" : `image/${format}`;

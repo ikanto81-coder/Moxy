@@ -283,3 +283,39 @@ test("canvas frame creates visible extruded side surfaces around the front face"
   assert.notDeepEqual(pixel(b.data, 74, 50), pixel(a.data, 70, 50), "right extruded side must be rendered");
   assert.notDeepEqual(pixel(b.data, 50, 74), pixel(a.data, 50, 70), "bottom extruded side must be rendered");
 });
+
+
+test("renderMockup applies normalized artwork position and scale before masking", async () => {
+  const base = await solidImage(64, 64, "#333333");
+  const mask = await solidImage(32, 32, "#ffffff");
+  const artwork = await solidImage(8, 8, "#e43b2f");
+  const rendered = await renderMockup(
+    { base, mask, area: { left: 16, top: 16, width: 32, height: 32 } },
+    artwork,
+    { placement: { x: 0.75, y: 0.5, scaleX: 0.5, scaleY: 0.5, rotation: 0 } },
+  );
+  const { data, info } = await rawRgba(rendered);
+  const rgbAt = (x: number, y: number) => {
+    const offset = (y * info.width + x) * 4;
+    return [...data.subarray(offset, offset + 3)];
+  };
+
+  assert.deepEqual(rgbAt(40, 32), [228, 59, 47]);
+  assert.deepEqual(rgbAt(24, 32), [51, 51, 51]);
+  assert.deepEqual(rgbAt(8, 8), [51, 51, 51]);
+});
+
+test("renderMockup rejects invalid artwork placement values", async () => {
+  const base = await solidImage(32, 32, "#333333");
+  const mask = await solidImage(16, 16, "#ffffff");
+  const artwork = await solidImage(8, 8, "#e43b2f");
+
+  await assert.rejects(
+    renderMockup(
+      { base, mask, area: { left: 8, top: 8, width: 16, height: 16 } },
+      artwork,
+      { placement: { x: 2, y: 0.5, scaleX: 1, scaleY: 1, rotation: 0 } },
+    ),
+    /placement values are outside/,
+  );
+});

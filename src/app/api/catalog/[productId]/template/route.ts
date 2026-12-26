@@ -42,14 +42,26 @@ export async function GET(
       return NextResponse.json({ error: "The source print zone exceeds the product image bounds." }, { status: 422 });
     }
 
+    // Keep the printable rectangle, but clip its alpha to the product silhouette.
+    // The source mockup uses transparency outside the garment; a solid rectangle
+    // would otherwise allow artwork to render on the transparent canvas around it.
+    const productAlpha = await sharp(base, { failOn: "none" })
+      .extract(area)
+      .ensureAlpha()
+      .extractChannel(3)
+      .png()
+      .toBuffer();
     const mask = await sharp({
       create: {
         width: area.width,
         height: area.height,
-        channels: 4,
-        background: { r: 255, g: 255, b: 255, alpha: 1 },
+        channels: 3,
+        background: { r: 255, g: 255, b: 255 },
       },
-    }).png().toBuffer();
+    })
+      .joinChannel(productAlpha)
+      .png()
+      .toBuffer();
 
     return NextResponse.json({
       id: productId,
@@ -58,7 +70,8 @@ export async function GET(
       area,
       maskDataUrl: `data:image/png;base64,${mask.toString("base64")}`,
       source: "OpenMerch basic-tshirt front zone",
-      calibration: "Source coordinates converted from millimeters using the image dimensions. Rectangular zone only; visual mask calibration is still required.",
+      maskStrategy: "print-rectangle-intersected-with-source-alpha",
+      calibration: "The print rectangle is still a source starter coordinate, not visually calibrated. Its alpha is clipped to the source garment silhouette; print-zone position and dimensions still require visual verification.",
     }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json(

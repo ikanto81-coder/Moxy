@@ -4,6 +4,10 @@ export type StoredProject = {
   name: string;
   updatedAt: number;
   productKind: "apparel" | "drinkware" | "bags" | "wall-art";
+  productId?: string;
+  size?: string;
+  color?: string;
+  surface?: string;
   area: Record<"left" | "top" | "width" | "height", string>;
   format: string;
   quality: string;
@@ -11,6 +15,7 @@ export type StoredProject = {
   canvasDepth: string;
   canvasShadow: string;
   perspectiveJson: string;
+  placement?: { x: number; y: number; scaleX: number; scaleY: number; rotation: number };
   files: Partial<Record<StoredImageKey, { blob: Blob; name: string; type: string }>>;
 };
 
