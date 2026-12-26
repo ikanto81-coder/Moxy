@@ -2,9 +2,13 @@ name: Moxy Engine Checks
 
 on:
   push:
-    branches: [main, feature/artwork-placement-editor]
+    branches: [main]
   pull_request:
     branches: [main]
+
+concurrency:
+  group: moxy-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   engine:
